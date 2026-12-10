@@ -1,0 +1,5 @@
+@import 'tailwindcss';
+
+@theme inline {
+  --font-sans: var(--font-sans-bn), system-ui, sans-serif;
+}

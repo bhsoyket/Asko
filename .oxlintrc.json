@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
+  "categories": { "correctness": "error", "suspicious": "warn" },
+  "rules": {
+    "import/no-named-as-default": "off",
+    "import/no-unassigned-import": "off",
+    "typescript/no-extraneous-class": ["warn", { "allowWithDecorator": true }],
+    "typescript/no-floating-promises": "error"
+  },
+  "overrides": [
+    {
+      "files": ["apps/web/**"],
+      "plugins": ["typescript", "unicorn", "oxc", "import", "react", "nextjs"],
+      "rules": { "react/react-in-jsx-scope": "off" }
+    }
+  ],
+  "settings": { "next": { "rootDir": "apps/web" } },
+  "ignorePatterns": ["**/dist", "**/.next", "**/next-env.d.ts"]
+}
