@@ -14,6 +14,26 @@ export type SourceType = (typeof SOURCE_TYPES)[number];
 export const SOURCE_STATUSES = ['processing', 'ready', 'failed'] as const;
 export type SourceStatus = (typeof SOURCE_STATUSES)[number];
 
+export const sourceSchema = z.object({
+  id: z.uuid(),
+  fileName: z.string(),
+  sourceType: z.enum(SOURCE_TYPES),
+  /** Set only for files that are meant to be public, such as product images. */
+  fileUrl: z.string().nullable(),
+  chunkCount: z.number().int(),
+  status: z.enum(SOURCE_STATUSES),
+  /** Can be set on a ready source too: a failed replace keeps the old content. */
+  errorMessage: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type Source = z.infer<typeof sourceSchema>;
+
+export const createTextSourceSchema = z.strictObject({
+  title: z.string().trim().min(1).max(200),
+  text: z.string().trim().min(1).max(200_000),
+});
+export type CreateTextSource = z.infer<typeof createTextSourceSchema>;
+
 export const chunkImageSchema = z.object({
   url: z.string().min(1),
   caption: z.string(),

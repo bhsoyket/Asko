@@ -1,7 +1,14 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Env } from '../src/config/env.js';
 
 export const testEnv: Env = {
   DATABASE_URL: 'postgresql://asko:asko@localhost:5433/asko_test',
+  GEMINI_API_KEY: 'not-a-real-key',
+  GEMINI_CHAT_MODEL: 'test-chat',
+  GEMINI_EMBEDDING_MODEL: 'test-embedding',
+  UPLOAD_DIR: join(tmpdir(), 'asko-test-uploads'),
+  MAX_UPLOAD_MB: 1,
   API_PORT: 4000,
   WEB_ORIGIN: 'http://web.test',
 };

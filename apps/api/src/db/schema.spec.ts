@@ -24,7 +24,12 @@ async function createSource() {
   const [bot] = await db.insert(bots).values({}).returning();
   const [source] = await db
     .insert(sources)
-    .values({ botId: bot!.id, fileName: 'products.csv', sourceType: 'csv' })
+    .values({
+      botId: bot!.id,
+      fileName: 'products.csv',
+      sourceType: 'csv',
+      storageKey: 'test',
+    })
     .returning();
   return source!;
 }
@@ -39,7 +44,7 @@ function chunk(
     sourceId: source.id,
     content,
     embedding: vectorAt(degrees),
-    embeddingModel: 'test-model',
+    embeddingModel: testEnv.GEMINI_EMBEDDING_MODEL,
   };
 }
 

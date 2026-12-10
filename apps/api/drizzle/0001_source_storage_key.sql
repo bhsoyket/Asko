@@ -1,0 +1,1 @@
+ALTER TABLE "sources" ADD COLUMN "storage_key" text NOT NULL;

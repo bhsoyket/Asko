@@ -13,3 +13,4 @@ catalog:
 # Their binaries ship as separate packages, so the install scripts are not needed.
 allowBuilds:
   esbuild: false
+  protobufjs: false

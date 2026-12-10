@@ -52,6 +52,8 @@ export const sources = pgTable(
       .$type<SourceType>()
       .notNull(),
     fileUrl: text('file_url'),
+    /** Where the original file lives in storage. Never sent to clients. */
+    storageKey: text('storage_key').notNull(),
     chunkCount: integer('chunk_count').notNull().default(0),
     status: varchar('status', { length: 50 })
       .$type<SourceStatus>()
