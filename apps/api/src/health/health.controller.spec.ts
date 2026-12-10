@@ -1,22 +1,15 @@
 import { healthResponseSchema } from '@asko/shared';
 import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AppModule } from '../app.module.js';
-import { parseEnv } from '../config/env.js';
-import { configureApp } from '../configure-app.js';
+import { createTestApp } from '../../test/create-test-app.js';
+import { testEnv } from '../../test/test-env.js';
 
 describe('GET /api/health', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
-    const module = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-    app = module.createNestApplication();
-    configureApp(app, parseEnv({ WEB_ORIGIN: 'http://web.test' }));
-    await app.init();
+    app = await createTestApp();
   });
 
   afterAll(() => app.close());
@@ -32,11 +25,11 @@ describe('GET /api/health', () => {
     const server = app.getHttpServer();
     const ok = await request(server)
       .get('/api/health')
-      .set('Origin', 'http://web.test');
+      .set('Origin', testEnv.WEB_ORIGIN);
     const other = await request(server)
       .get('/api/health')
       .set('Origin', 'http://evil.test');
-    expect(ok.headers['access-control-allow-origin']).toBe('http://web.test');
+    expect(ok.headers['access-control-allow-origin']).toBe(testEnv.WEB_ORIGIN);
     expect(other.headers['access-control-allow-origin']).toBeUndefined();
   });
 });

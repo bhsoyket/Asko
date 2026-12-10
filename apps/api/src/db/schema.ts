@@ -1,0 +1,108 @@
+import type { ChunkImage, SourceStatus, SourceType } from '@asko/shared';
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  unique,
+  uuid,
+  varchar,
+  vector,
+} from 'drizzle-orm/pg-core';
+
+/** Changing this means a migration and re-embedding every chunk. */
+export const EMBEDDING_DIMENSIONS = 768;
+
+const createdAt = () =>
+  timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
+
+export const bots = pgTable('bots', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerId: uuid('owner_id'),
+  name: varchar('name', { length: 100 }).notNull().default('Asko Assistant'),
+  systemPrompt: text('system_prompt')
+    .notNull()
+    .default(
+      'তুমি একজন সহায়ক কাস্টমার সাপোর্ট অ্যাসিস্ট্যান্ট। দেওয়া তথ্যের বাইরে কোনো উত্তর দেবে না। কনটেক্সটে Image URL থাকলে Markdown ফরম্যাটে দেখাবে।',
+    ),
+  themeColor: varchar('theme_color', { length: 20 })
+    .notNull()
+    .default('#2563EB'),
+  welcomeMessage: text('welcome_message')
+    .notNull()
+    .default('হ্যালো! আমি Asko। কীভাবে আপনাকে সাহায্য করতে পারি?'),
+  createdAt: createdAt(),
+});
+
+export const sources = pgTable(
+  'sources',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    botId: uuid('bot_id')
+      .notNull()
+      .references(() => bots.id, { onDelete: 'cascade' }),
+    fileName: varchar('file_name', { length: 255 }).notNull(),
+    sourceType: varchar('source_type', { length: 50 })
+      .$type<SourceType>()
+      .notNull(),
+    fileUrl: text('file_url'),
+    chunkCount: integer('chunk_count').notNull().default(0),
+    status: varchar('status', { length: 50 })
+      .$type<SourceStatus>()
+      .notNull()
+      .default('processing'),
+    errorMessage: text('error_message'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('sources_bot_id_idx').on(t.botId),
+    // Target of the composite foreign key on knowledge_chunks.
+    unique('sources_id_bot_id_key').on(t.id, t.botId),
+    check(
+      'sources_status_check',
+      sql`${t.status} in ('processing', 'ready', 'failed')`,
+    ),
+    check(
+      'sources_source_type_check',
+      sql`${t.sourceType} in ('pdf', 'docx', 'excel', 'csv', 'image', 'text', 'url')`,
+    ),
+  ],
+);
+
+export const knowledgeChunks = pgTable(
+  'knowledge_chunks',
+  {
+    id: serial('id').primaryKey(),
+    botId: uuid('bot_id').notNull(),
+    sourceId: uuid('source_id').notNull(),
+    content: text('content').notNull(),
+    images: jsonb('images')
+      .$type<ChunkImage[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    embedding: vector('embedding', {
+      dimensions: EMBEDDING_DIMENSIONS,
+    }).notNull(),
+    embeddingModel: text('embedding_model').notNull(),
+  },
+  (t) => [
+    // Both columns together: a chunk can never point at another bot's source.
+    foreignKey({
+      name: 'knowledge_chunks_source_fk',
+      columns: [t.sourceId, t.botId],
+      foreignColumns: [sources.id, sources.botId],
+    }).onDelete('cascade'),
+    index('knowledge_chunks_bot_id_idx').on(t.botId),
+    index('knowledge_chunks_source_id_idx').on(t.sourceId),
+    index('knowledge_chunks_embedding_idx').using(
+      'hnsw',
+      t.embedding.op('vector_cosine_ops'),
+    ),
+  ],
+);

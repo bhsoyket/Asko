@@ -1,0 +1,34 @@
+import {
+  type Bot,
+  botIdSchema,
+  type PublicBot,
+  type UpdateBot,
+  updateBotSchema,
+} from '@asko/shared';
+import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
+import { BotsService } from './bots.service.js';
+
+@Controller('bots/:botId')
+export class BotsController {
+  constructor(private readonly service: BotsService) {}
+
+  @Get()
+  get(@Param('botId', { schema: botIdSchema }) botId: string): Promise<Bot> {
+    return this.service.get(botId);
+  }
+
+  @Get('public')
+  getPublic(
+    @Param('botId', { schema: botIdSchema }) botId: string,
+  ): Promise<PublicBot> {
+    return this.service.getPublic(botId);
+  }
+
+  @Patch()
+  update(
+    @Param('botId', { schema: botIdSchema }) botId: string,
+    @Body({ schema: updateBotSchema }) changes: UpdateBot,
+  ): Promise<Bot> {
+    return this.service.update(botId, changes);
+  }
+}

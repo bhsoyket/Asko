@@ -2,7 +2,11 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 
+/** Injection token for the validated environment. */
+export const ENV = Symbol('ENV');
+
 const envSchema = z.object({
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   API_PORT: z.coerce.number().int().positive().default(4000),
   WEB_ORIGIN: z.url().default('http://localhost:3000'),
 });
