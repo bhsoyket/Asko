@@ -10,6 +10,13 @@
   },
   "overrides": [
     {
+      "files": ["**/*.spec.ts"],
+      "rules": {
+        "unicorn/consistent-function-scoping": "off",
+        "typescript/no-unsafe-type-assertion": "off"
+      }
+    },
+    {
       "files": ["apps/web/**"],
       "plugins": ["typescript", "unicorn", "oxc", "import", "react", "nextjs"],
       "rules": { "react/react-in-jsx-scope": "off" }

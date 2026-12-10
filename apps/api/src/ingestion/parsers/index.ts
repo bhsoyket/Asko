@@ -2,6 +2,7 @@ import type { SourceType } from '@asko/shared';
 import { chunkText } from '../chunker.js';
 import { IngestionError } from '../ingestion-error.js';
 import { parseDocx } from './docx.js';
+import { convertLegacyBanglaLines } from './legacy-bangla.js';
 import { parsePdf, type TranscribePages } from './pdf.js';
 import { decodeText } from './text.js';
 
@@ -28,7 +29,7 @@ async function extractText(
     case 'docx':
       return parseDocx(data);
     case 'text':
-      return decodeText(data);
+      return convertLegacyBanglaLines(decodeText(data));
     default:
       throw new IngestionError(`Files of type ${type} are not supported yet.`);
   }

@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
-import { AiService } from '../ai/ai.service.js';
 import { BotsModule } from '../bots/bots.module.js';
 import { ENV, type Env } from '../config/env.js';
 import { IngestionService } from '../ingestion/ingestion.service.js';
@@ -21,6 +20,6 @@ import { SourcesService } from './sources.service.js';
     }),
   ],
   controllers: [SourcesController],
-  providers: [SourcesService, IngestionService, StorageService, AiService],
+  providers: [SourcesService, IngestionService, StorageService],
 })
 export class SourcesModule {}

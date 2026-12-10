@@ -4,7 +4,7 @@ import type { Request } from 'express';
 import { ENV, type Env } from './config/env.js';
 
 /** Called by the widget, which runs on customers' own sites. */
-const PUBLIC_PATHS = [/^\/api\/bots\/[^/]+\/public$/];
+const PUBLIC_PATHS = [/^\/api\/bots\/[^/]+\/public$/, /^\/api\/chat-stream$/];
 
 /** Shared by main.ts and the HTTP tests so both run the same setup. */
 export function configureApp(app: NestExpressApplication): void {

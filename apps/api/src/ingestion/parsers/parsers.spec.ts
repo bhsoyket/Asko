@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { IngestionError } from '../ingestion-error.js';
 import { parseDocx } from './docx.js';
-import { isReliable, parsePdf } from './pdf.js';
+import { batchNeighbours, isReliable, parsePdf } from './pdf.js';
 import { decodeText } from './text.js';
 
 const fixture = (name: string) =>
@@ -36,6 +36,15 @@ describe('parsePdf', () => {
       }),
     ).rejects.toThrow('quota');
   });
+});
+
+it('batches only neighbouring pages, four at a time', () => {
+  expect(batchNeighbours([1, 2, 3, 4, 5, 8, 10, 11])).toEqual([
+    [1, 2, 3, 4],
+    [5],
+    [8],
+    [10, 11],
+  ]);
 });
 
 it('isReliable accepts English and rejects Bangla and Bijoy text', () => {

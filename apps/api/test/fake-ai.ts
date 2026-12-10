@@ -1,31 +1,53 @@
-import type { AiService } from '../src/ai/ai.service.js';
+import type { AiService, Prompt } from '../src/ai/ai.service.js';
 import { EMBEDDING_DIMENSIONS } from '../src/db/schema.js';
 
-type Ai = Pick<AiService, 'embedDocuments' | 'embedQuery' | 'transcribePages'>;
+type Ai = Pick<
+  AiService,
+  'embedDocuments' | 'embedQuery' | 'transcribePages' | 'complete' | 'stream'
+>;
 
 /** Stands in for Gemini. Tests never call the real API. */
 export class FakeAi implements Ai {
-  embedded: string[] = [];
-  transcribedPages = 0;
+  // What it answers
   transcript = '';
+  rewritten = '';
+  answer: string[] = [];
   failure: Error | undefined;
-  /** When set, embedding waits for it, so a test can look at the state halfway. */
+  /** When set, calls wait for it, so a test can look at the state halfway. */
   gate: Promise<void> | undefined;
+
+  // What it was asked
+  queries: string[] = [];
+  prompt: Prompt | undefined;
+  signal: AbortSignal | undefined;
 
   async embedDocuments(texts: string[]): Promise<number[][]> {
     await this.gate;
     if (this.failure) throw this.failure;
-    this.embedded.push(...texts);
     return texts.map(() => unitVector());
   }
 
-  async embedQuery(): Promise<number[]> {
+  async embedQuery(query: string): Promise<number[]> {
+    if (this.failure) throw this.failure;
+    this.queries.push(query);
     return unitVector();
   }
 
-  async transcribePages(pages: Buffer[]): Promise<string> {
-    this.transcribedPages += pages.length;
+  async transcribePages(): Promise<string> {
     return this.transcript;
+  }
+
+  async complete(): Promise<string> {
+    return this.rewritten;
+  }
+
+  async *stream(prompt: Prompt, signal: AbortSignal): AsyncGenerator<string> {
+    this.prompt = prompt;
+    this.signal = signal;
+    for (const piece of this.answer) {
+      await this.gate;
+      yield piece;
+    }
   }
 }
 

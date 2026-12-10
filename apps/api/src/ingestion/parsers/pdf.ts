@@ -1,3 +1,4 @@
+import { detectEncoding } from '@kovapdf/bijoy-unicode';
 import { PasswordException, PDFParse } from 'pdf-parse';
 import { IngestionError } from '../ingestion-error.js';
 
@@ -9,6 +10,7 @@ const PAGES_PER_BATCH = 4;
 const MAX_TRANSCRIBED_PAGES = 100;
 const PAGE_WIDTH_PX = 1200;
 
+/** Pages with a trustworthy text layer are read directly, the others from their image. */
 export async function parsePdf(
   data: Buffer,
   transcribePages: TranscribePages,
@@ -17,19 +19,15 @@ export async function parsePdf(
   const parser = new PDFParse({ data: new Uint8Array(data) });
   try {
     const { pages } = await readable(parser.getText());
-    const text = pages.map((page) => page.text).join('\n\n');
-    if (isReliable(text)) return text;
-
-    if (pages.length > MAX_TRANSCRIBED_PAGES) {
+    const unreliable = pages.filter((page) => !isReliable(page.text));
+    if (unreliable.length > MAX_TRANSCRIBED_PAGES) {
       throw new IngestionError(
-        `Bangla and scanned PDFs can have up to ${MAX_TRANSCRIBED_PAGES} pages. Split the file and upload the parts.`,
+        `A PDF can have up to ${MAX_TRANSCRIBED_PAGES} Bangla or scanned pages. Split the file and upload the parts.`,
       );
     }
-    const parts: string[] = [];
-    for (let first = 1; first <= pages.length; first += PAGES_PER_BATCH) {
-      const numbers = pages
-        .slice(first - 1, first - 1 + PAGES_PER_BATCH)
-        .map((page) => page.num);
+
+    const textByPage = new Map(pages.map((page) => [page.num, page.text]));
+    for (const numbers of batchNeighbours(unreliable.map((p) => p.num))) {
       const { pages: images } = await readable(
         parser.getScreenshot({
           partial: numbers,
@@ -38,12 +36,33 @@ export async function parsePdf(
           imageDataUrl: false,
         }),
       );
-      parts.push(await transcribePages(images.map((i) => Buffer.from(i.data))));
+      const text = await transcribePages(
+        images.map((i) => Buffer.from(i.data)),
+      );
+      // The batch comes back as one text, which takes the place of its first page.
+      for (const number of numbers) textByPage.set(number, '');
+      textByPage.set(numbers[0]!, text);
     }
-    return parts.join('\n\n');
+    return [...textByPage.values()].filter(Boolean).join('\n\n');
   } finally {
     await parser.destroy();
   }
+}
+
+/** Only pages next to each other share a batch, so the reading order is kept. */
+export function batchNeighbours(numbers: number[]): number[][] {
+  const batches: number[][] = [];
+  for (const number of numbers) {
+    const batch = batches.at(-1);
+    if (
+      batch &&
+      batch.length < PAGES_PER_BATCH &&
+      batch.at(-1) === number - 1
+    ) {
+      batch.push(number);
+    } else batches.push([number]);
+  }
+  return batches;
 }
 
 /**
@@ -53,9 +72,11 @@ export async function parsePdf(
 export function isReliable(text: string): boolean {
   if (!text.trim()) return false;
   if (/[ঀ-৿]/.test(text)) return false;
-  // Fonts such as SutonnyMJ (Bijoy) hide Bangla behind these Latin symbols.
-  const bijoySymbols = text.match(/[†‡¨]/g)?.length ?? 0;
-  return bijoySymbols / text.length < 0.01;
+  if (detectEncoding(text).kind === 'bijoy') return false;
+  // Other legacy Bangla fonts also hide behind accented letters and symbols.
+  // A French page can end up here too, which only costs a transcription.
+  const symbols = text.match(/[¡-ÿ†‡ˆ‰Š‹Œšœž˜ƒ]/g)?.length ?? 0;
+  return symbols / text.length < 0.03;
 }
 
 async function readable<T>(reading: Promise<T>): Promise<T> {

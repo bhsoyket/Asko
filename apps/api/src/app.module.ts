@@ -1,12 +1,21 @@
 import { Module } from '@nestjs/common';
+import { AiModule } from './ai/ai.module.js';
 import { BotsModule } from './bots/bots.module.js';
+import { ChatModule } from './chat/chat.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { DbModule } from './db/db.module.js';
 import { HealthController } from './health/health.controller.js';
 import { SourcesModule } from './sources/sources.module.js';
 
 @Module({
-  imports: [ConfigModule, DbModule, BotsModule, SourcesModule],
+  imports: [
+    ConfigModule,
+    DbModule,
+    AiModule,
+    BotsModule,
+    SourcesModule,
+    ChatModule,
+  ],
   controllers: [HealthController],
 })
 export class AppModule {}
