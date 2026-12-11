@@ -2,7 +2,7 @@ import { ChatSession } from '@asko/shared/browser';
 import { render } from 'preact';
 import { createApi } from './api';
 import { loadChat, saveChat } from './saved-chat';
-import { textsFor } from './texts';
+import { refusal, textsFor } from './texts';
 import { Widget } from './widget';
 import styles from './widget.css?inline';
 
@@ -35,7 +35,8 @@ export async function mountWidget({
   const session = new ChatSession({
     botId,
     open: api.chat,
-    describeError: (code) => (code === 'busy' ? texts.busy : texts.failed),
+    describeError: (code, cause) =>
+      refusal(texts, cause) ?? (code === 'busy' ? texts.busy : texts.failed),
     messages: loadChat(botId),
   });
   session.subscribe(() => {

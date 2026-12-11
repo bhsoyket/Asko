@@ -89,6 +89,15 @@ describe('bots API', () => {
     await owner.post('/api/bots').send({ name: ' ' }).expect(400);
   });
 
+  it('stops at the number of bots an account may have', async () => {
+    const add = () => owner.post('/api/bots').send({ name: 'Shop' });
+    const statuses = (await Promise.all([add(), add(), add()])).map(
+      (res) => res.status,
+    );
+    expect(statuses.toSorted((a, b) => a - b)).toEqual([201, 201, 409]);
+    expect((await add()).body.message).toContain('up to 3 bots');
+  });
+
   it('deletes a bot with its sources and files, and no other bot', async () => {
     const created = await owner.post('/api/bots').send({ name: 'Old shop' });
     const oldKey = await addSource(created.body.id, 'old');

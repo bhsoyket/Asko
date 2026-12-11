@@ -15,6 +15,7 @@ export class AttemptLimiter {
   constructor(
     private readonly max: number,
     private readonly minutes: number,
+    private readonly what = 'attempts',
   ) {}
 
   /** Counts this attempt, and refuses it when there were too many. */
@@ -28,8 +29,9 @@ export class AttemptLimiter {
     }
     entry.count++;
     if (entry.count > this.max) {
+      const left = Math.ceil((entry.ends - now) / 60_000);
       throw new HttpException(
-        `Too many attempts. Please wait ${this.minutes} minutes and try again.`,
+        `Too many ${this.what}. Please wait ${left === 1 ? 'a minute' : `${left} minutes`} and try again.`,
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }

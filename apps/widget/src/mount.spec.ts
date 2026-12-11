@@ -116,6 +116,23 @@ it('explains a failed answer and asks again', async () => {
   expect(root.querySelector('.alert')).toBeNull();
 });
 
+it.each([
+  [429, 'অল্প সময়ে অনেক মেসেজ এসেছে'],
+  [402, 'আমাদের সাথে সরাসরি যোগাযোগ করুন'],
+])(
+  'tells a visitor why a message was refused with %i',
+  async (status, text) => {
+    respond(() => new Response('{}', { status }));
+    const { find } = await open();
+    await ask(find, 'দাম কত?');
+    await vi.waitFor(() =>
+      expect(find('.alert').textContent.normalize('NFC')).toContain(
+        text.normalize('NFC'),
+      ),
+    );
+  },
+);
+
 it('shows nothing for an unknown bot, and only one widget on a page', async () => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   fetchMock.mockImplementation(async () => new Response('', { status: 404 }));

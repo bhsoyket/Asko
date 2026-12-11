@@ -1,4 +1,5 @@
 import { isBangla, type SpeechLanguage } from '@asko/shared/browser';
+import { HttpError } from './api';
 
 const en = {
   speechLanguage: 'en-US' as SpeechLanguage,
@@ -11,6 +12,9 @@ const en = {
   writing: 'Writing an answer',
   retry: 'Try again',
   busy: 'We are very busy right now. Please try again later.',
+  tooMany:
+    'Too many messages in a short time. Please try again in a little while.',
+  closed: 'The chat is not available right now. Please contact us directly.',
   failed: 'The answer could not be completed. Please try again.',
   placeholder: 'Write your message',
   attach: 'Attach a photo',
@@ -42,6 +46,8 @@ const bn: Texts = {
   writing: 'উত্তর লেখা হচ্ছে',
   retry: 'আবার চেষ্টা করুন',
   busy: 'এই মুহূর্তে অনেক চাপ। একটু পরে আবার চেষ্টা করুন।',
+  tooMany: 'অল্প সময়ে অনেক মেসেজ এসেছে। একটু পরে আবার চেষ্টা করুন।',
+  closed: 'চ্যাটে এই মুহূর্তে উত্তর দেওয়া যাচ্ছে না। আমাদের সাথে সরাসরি যোগাযোগ করুন।',
   failed: 'উত্তরটা শেষ করা যায়নি। আবার চেষ্টা করুন।',
   placeholder: 'আপনার মেসেজ লিখুন',
   attach: 'ছবি দিন',
@@ -62,4 +68,14 @@ const bn: Texts = {
 
 export function textsFor(welcomeMessage: string): Texts {
   return isBangla(welcomeMessage) ? bn : en;
+}
+
+/** Why the API refused a message or a recording, when the visitor can know that. */
+export function refusal(texts: Texts, cause: unknown): string | undefined {
+  if (!(cause instanceof HttpError)) return undefined;
+  if (cause.status === 429) return texts.tooMany;
+  if (cause.status === 503) return texts.busy;
+  // The shop has used up its messages for this month.
+  if (cause.status === 402) return texts.closed;
+  return undefined;
 }

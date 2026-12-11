@@ -20,6 +20,8 @@ function isPublic(req: Request): boolean {
 export function configureApp(app: NestExpressApplication): void {
   const env = app.get<Env>(ENV);
   const webOrigin = new URL(env.WEB_ORIGIN).origin;
+  // Makes req.ip the visitor's address when there is a proxy in front.
+  app.set('trust proxy', env.TRUST_PROXY_HOPS);
   app.setGlobalPrefix('api', { exclude: [WIDGET_PATH] });
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   app.enableCors(

@@ -5,11 +5,17 @@ import type {
   PublicBot,
   UpdateBot,
 } from '@asko/shared';
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { asc, count, eq } from 'drizzle-orm';
+import { ENV, type Env } from '../config/env.js';
 import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
-import { bots, sources } from '../db/schema.js';
+import { bots, sources, users } from '../db/schema.js';
 import { StorageService } from '../storage/storage.service.js';
 
 /** Does not name Asko, unlike the default: the owner has given the bot a name. */
@@ -19,6 +25,7 @@ const WELCOME_MESSAGE = 'হ্যালো! কীভাবে আপনাক�
 export class BotsService {
   constructor(
     @Inject(DB) private readonly db: Db,
+    @Inject(ENV) private readonly env: Env,
     private readonly storage: StorageService,
   ) {}
 
@@ -37,11 +44,22 @@ export class BotsService {
   }
 
   async create(ownerId: string, { name }: CreateBot): Promise<Bot> {
-    const [row] = await this.db
-      .insert(bots)
-      .values({ ownerId, name, welcomeMessage: WELCOME_MESSAGE })
-      .returning();
-    return toBot(row);
+    return this.db.transaction(async (tx) => {
+      // One at a time for each account, so that two requests cannot pass the limit.
+      await tx.select().from(users).where(eq(users.id, ownerId)).for('update');
+      if (
+        (await tx.$count(bots, eq(bots.ownerId, ownerId))) >= this.env.MAX_BOTS
+      ) {
+        throw new ConflictException(
+          `You can have up to ${this.env.MAX_BOTS} bots. Delete one to add another.`,
+        );
+      }
+      const [row] = await tx
+        .insert(bots)
+        .values({ ownerId, name, welcomeMessage: WELCOME_MESSAGE })
+        .returning();
+      return toBot(row);
+    });
   }
 
   async get(id: string): Promise<Bot> {

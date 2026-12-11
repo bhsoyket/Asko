@@ -8,6 +8,7 @@ import { useBots } from '@/lib/queries';
 import { BotAvatar } from './bot-avatar';
 import { NewBotDialog } from './new-bot-dialog';
 import { TopBar } from './top-bar';
+import { UsageSummary } from './usage-summary';
 import { Loading, Problem } from './ui/page-state';
 
 export function BotList({ email }: { email: string }) {
@@ -35,6 +36,7 @@ export function BotList({ email }: { email: string }) {
               </button>
             </li>
           </ul>
+          <UsageSummary />
         </main>
       ) : bots.error ? (
         <Problem error={bots.error} retry={() => bots.refetch()} />

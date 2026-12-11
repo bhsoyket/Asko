@@ -6,6 +6,7 @@ import { CrawlerService } from '../crawler/crawler.service.js';
 import { ImagesController } from '../images/images.controller.js';
 import { IngestionService } from '../ingestion/ingestion.service.js';
 import { StorageModule } from '../storage/storage.module.js';
+import { UsageModule } from '../usage/usage.module.js';
 import { SourcesController } from './sources.controller.js';
 import { SourcesService } from './sources.service.js';
 
@@ -13,6 +14,7 @@ import { SourcesService } from './sources.service.js';
   imports: [
     BotsModule,
     StorageModule,
+    UsageModule,
     MulterModule.registerAsync({
       inject: [ENV],
       useFactory: (env: Env) => ({

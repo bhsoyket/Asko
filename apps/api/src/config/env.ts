@@ -39,6 +39,17 @@ const envSchema = databaseEnvSchema.extend({
         .filter(Boolean),
     ),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(20),
+  /** For one account, with all its bots together. */
+  MONTHLY_MESSAGES: z.coerce.number().int().positive().default(2_000),
+  /** Pieces of knowledge. A product is about one, a page of text a few. */
+  MONTHLY_CHUNKS: z.coerce.number().int().positive().default(10_000),
+  MAX_BOTS: z.coerce.number().int().positive().default(20),
+  /**
+   * How many proxies stand in front of the API. Too low, and every visitor seems to
+   * have the proxy's address and shares one limit. Too high, and a visitor can invent
+   * an address.
+   */
+  TRUST_PROXY_HOPS: z.coerce.number().int().nonnegative().default(0),
   API_PORT: z.coerce.number().int().positive().default(4000),
   /** Where visitors' browsers reach this API. Image links start with it. */
   API_PUBLIC_URL: z.url().default('http://localhost:4000'),

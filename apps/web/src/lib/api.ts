@@ -16,6 +16,8 @@ import {
   type TranscribeRequest,
   transcribeResponseSchema,
   type UpdateBot,
+  type Usage,
+  usageSchema,
   type User,
 } from '@asko/shared';
 import { API_URL } from './config';
@@ -55,7 +57,8 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
 async function errorMessage(res: Response): Promise<string> {
   const body: unknown = await res.json().catch(() => null);
   if (
-    res.status < 500 &&
+    // 503 is ours: it says that the AI is busy.
+    (res.status < 500 || res.status === 503) &&
     body &&
     typeof body === 'object' &&
     'message' in body
@@ -103,6 +106,9 @@ export const api = {
   logIn: (body: Login) => enter('login', body),
   async logOut(): Promise<void> {
     await request('/auth/logout', { method: 'POST' });
+  },
+  async usage(): Promise<Usage> {
+    return usageSchema.parse(await (await request('/usage')).json());
   },
   async listBots(): Promise<BotSummary[]> {
     const res = await request('/bots');

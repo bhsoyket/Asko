@@ -10,7 +10,7 @@ const app = await NestFactory.create<NestExpressApplication>(AppModule);
 configureApp(app);
 
 const { API_PORT } = app.get<Env>(ENV);
-// The chat is open to everyone and has no limits yet, so keep it off the network.
+// Only this computer can reach it. On a server, a proxy with HTTPS stands in front.
 await app.listen(API_PORT, '127.0.0.1');
 await app.get(IngestionService).recoverInterrupted();
 new Logger('Bootstrap').log(`API ready on http://localhost:${API_PORT}/api`);

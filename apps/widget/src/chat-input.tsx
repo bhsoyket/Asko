@@ -1,8 +1,8 @@
 import { addSpoken, Dictation, prepareChatImage } from '@asko/shared/browser';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { type Api, HttpError } from './api';
+import type { Api } from './api';
 import { Icon } from './icons';
-import type { Texts } from './texts';
+import { refusal, type Texts } from './texts';
 import { useStore } from './use-store';
 
 const MAX_MESSAGE_LENGTH = 2_000;
@@ -39,14 +39,13 @@ export function ChatInput({
           textInput.current?.focus();
         },
         describeError: (problem, cause) =>
-          cause instanceof HttpError && cause.status === 429
-            ? texts.busy
-            : {
-                denied: texts.micDenied,
-                unavailable: texts.micUnavailable,
-                failed: texts.micFailed,
-                silent: texts.micSilent,
-              }[problem],
+          refusal(texts, cause) ??
+          {
+            denied: texts.micDenied,
+            unavailable: texts.micUnavailable,
+            failed: texts.micFailed,
+            silent: texts.micSilent,
+          }[problem],
       }),
   );
   const voice = useStore(dictation);

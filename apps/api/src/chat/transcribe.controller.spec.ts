@@ -57,7 +57,7 @@ describe('transcribe', () => {
 
   it('says when the AI is busy', async () => {
     ai.failure = new RateLimitError('quota details');
-    const res = await post().expect(429);
+    const res = await post().expect(503);
     expect(res.body.message).toMatch(/busy/);
   });
 });

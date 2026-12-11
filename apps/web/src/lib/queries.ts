@@ -55,6 +55,11 @@ export function useBots() {
   return useQuery({ queryKey: botsKey, queryFn: () => api.listBots() });
 }
 
+/** Visitors use messages all the time, so it is read again on every visit. */
+export function useUsage() {
+  return useQuery({ queryKey: ['usage'], queryFn: () => api.usage() });
+}
+
 export function useCreateBot() {
   const client = useQueryClient();
   return useMutation({

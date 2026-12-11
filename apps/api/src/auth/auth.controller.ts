@@ -22,7 +22,8 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ENV, type Env } from '../config/env.js';
-import { AttemptLimiter } from './attempt-limiter.js';
+import { AttemptLimiter } from '../limits/attempt-limiter.js';
+import { ipKey } from '../limits/ip-key.js';
 import { Public } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
 import {
@@ -59,7 +60,7 @@ export class AuthController {
     @Ip() ip: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<Session> {
-    this.signUps.check(ip);
+    this.signUps.check(ipKey(ip));
     const user = await this.auth.signUp(email, password);
     if (!user) {
       throw new ConflictException(
@@ -76,8 +77,9 @@ export class AuthController {
     @Ip() ip: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<Session> {
-    const account = `${ip} ${email}`;
-    this.loginsByIp.check(ip);
+    const address = ipKey(ip);
+    const account = `${address} ${email}`;
+    this.loginsByIp.check(address);
     this.logins.check(account);
     const user = await this.auth.logIn(email, password);
     if (!user) {

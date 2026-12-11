@@ -9,6 +9,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Ip,
   Post,
   Res,
 } from '@nestjs/common';
@@ -17,6 +18,8 @@ import { Public } from '../auth/auth.guard.js';
 import { BotsService } from '../bots/bots.service.js';
 import { normalizeImage } from '../images/normalize-image.js';
 import { IngestionError } from '../ingestion/ingestion-error.js';
+import { VisitorLimiter } from '../limits/visitor-limiter.js';
+import { UsageService } from '../usage/usage.service.js';
 import { ChatService } from './chat.service.js';
 
 const MAX_IMAGE_SIZE = 1024;
@@ -27,16 +30,21 @@ export class ChatController {
   constructor(
     private readonly bots: BotsService,
     private readonly chat: ChatService,
+    private readonly visitors: VisitorLimiter,
+    private readonly usage: UsageService,
   ) {}
 
   @Post()
   async stream(
     @Body({ schema: chatRequestSchema }) request: ChatRequest,
+    @Ip() ip: string,
     @Res() res: Response,
   ): Promise<void> {
-    // Before the headers go out, so these are still a normal 404 and 400.
+    // Before the headers go out, so a refusal still has a normal status.
     const bot = await this.bots.get(request.botId);
+    this.visitors.check(ip, bot.id);
     const image = request.image && (await readImage(request.image));
+    const giveBack = await this.usage.take(bot.id, 'messages');
 
     const abort = new AbortController();
     // A visitor who closes the chat should not keep Gemini writing.
@@ -52,7 +60,10 @@ export class ChatController {
       await pipeline(
         Readable.from(
           encode(
-            this.chat.answer(bot, request, image || undefined, abort.signal),
+            freeWhenFailed(
+              this.chat.answer(bot, request, image || undefined, abort.signal),
+              giveBack,
+            ),
           ),
         ),
         res,
@@ -60,6 +71,19 @@ export class ChatController {
     } catch (error) {
       if (!abort.signal.aborted) throw error;
     }
+  }
+}
+
+/** A question that got no answer does not count. */
+async function* freeWhenFailed(
+  events: AsyncIterable<ChatEvent>,
+  giveBack: () => Promise<void>,
+) {
+  let answered = false;
+  for await (const event of events) {
+    if (event.type === 'token') answered = true;
+    if (event.type === 'error' && !answered) await giveBack();
+    yield event;
   }
 }
 

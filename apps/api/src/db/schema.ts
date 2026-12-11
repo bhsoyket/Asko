@@ -7,6 +7,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
@@ -45,6 +46,21 @@ export const sessions = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('sessions_user_id_idx').on(t.userId)],
+);
+
+/** One row for each month in which an account used something. */
+export const usage = pgTable(
+  'usage',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Such as 2026-12. */
+    month: varchar('month', { length: 7 }).notNull(),
+    messages: integer('messages').notNull().default(0),
+    chunks: integer('chunks').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.month] })],
 );
 
 export const bots = pgTable(

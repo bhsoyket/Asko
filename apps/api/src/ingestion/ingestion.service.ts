@@ -16,6 +16,7 @@ import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { knowledgeChunks, sources } from '../db/schema.js';
 import { StorageService } from '../storage/storage.service.js';
+import { QuotaUsedUpError, UsageService } from '../usage/usage.service.js';
 import { IngestionError } from './ingestion-error.js';
 import { type Chunk, parseToChunks } from './parsers/index.js';
 
@@ -56,6 +57,7 @@ export class IngestionService
     private readonly ai: AiService,
     private readonly storage: StorageService,
     private readonly crawler: CrawlerService,
+    private readonly usage: UsageService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -92,7 +94,10 @@ export class IngestionService
 
   private async run(job: IngestionJob): Promise<void> {
     if (this.stopping) return;
+    let giveBack: (() => Promise<void>) | undefined;
     try {
+      // Reading a photo or a scanned page costs something too.
+      await this.usage.assertLeft(job.botId, 'chunks');
       const data = await this.storage.get(job.storageKey);
       const { fileName, chunks } =
         job.sourceType === 'url'
@@ -101,6 +106,7 @@ export class IngestionService
               fileName: job.fileName,
               chunks: await parseToChunks(job, data, this.ai),
             };
+      giveBack = await this.usage.take(job.botId, 'chunks', chunks.length);
       const vectors = await this.ai.embedDocuments(
         chunks.map((chunk) => chunk.content),
         fileName,
@@ -111,7 +117,7 @@ export class IngestionService
       if (unused) await this.storage.delete(unused);
     } catch (error) {
       // On shutdown the database is closing. The next start cleans up instead.
-      if (!this.stopping) await this.fail(job, error);
+      if (!this.stopping) await this.fail(job, error, giveBack);
     }
   }
 
@@ -171,7 +177,11 @@ export class IngestionService
     });
   }
 
-  private async fail(job: IngestionJob, error: unknown): Promise<void> {
+  private async fail(
+    job: IngestionJob,
+    error: unknown,
+    giveBack?: () => Promise<void>,
+  ): Promise<void> {
     this.logger.error(`Source ${job.sourceId} failed`, error);
     try {
       await this.db
@@ -180,6 +190,7 @@ export class IngestionService
         .where(this.isSource(job));
       // A first upload keeps its file with the failed source until that is deleted.
       if (job.previousStorageKey) await this.storage.delete(job.storageKey);
+      await giveBack?.();
     } catch (cleanupError) {
       // The queue has to go on. The next start marks the source as interrupted.
       this.logger.error(`Could not record the failure`, cleanupError);
@@ -208,7 +219,9 @@ export class IngestionService
 }
 
 function userMessage(error: unknown): string {
-  if (error instanceof IngestionError) return error.message;
+  if (error instanceof IngestionError || error instanceof QuotaUsedUpError) {
+    return error.message;
+  }
   if (error instanceof QuotaExhaustedError) {
     return 'The daily AI quota is used up. Please try again tomorrow.';
   }
