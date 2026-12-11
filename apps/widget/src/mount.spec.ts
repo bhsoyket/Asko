@@ -147,3 +147,10 @@ it('shows nothing for an unknown bot, and only one widget on a page', async () =
   ]);
   expect(document.querySelectorAll('[data-asko-bot]')).toHaveLength(1);
 });
+
+it('says in the console why a website that is not listed shows no chat', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  fetchMock.mockImplementation(async () => new Response('{}', { status: 403 }));
+  expect(await mountWidget({ botId, apiUrl })).toBeUndefined();
+  expect(String(log.mock.calls[0]?.[0])).toContain('list of websites');
+});

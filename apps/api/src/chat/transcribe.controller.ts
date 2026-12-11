@@ -9,7 +9,9 @@ import {
   Controller,
   HttpCode,
   HttpException,
+  Headers,
   HttpStatus,
+  Inject,
   Ip,
   Post,
   Res,
@@ -20,7 +22,9 @@ import type { z } from 'zod';
 import { AiService } from '../ai/ai.service.js';
 import { RateLimitError } from '../ai/retry.js';
 import { Public } from '../auth/auth.guard.js';
+import { assertAllowedSite } from '../bots/allowed-site.js';
 import { BotsService } from '../bots/bots.service.js';
+import { ENV, type Env } from '../config/env.js';
 import { VisitorLimiter } from '../limits/visitor-limiter.js';
 import { UsageService } from '../usage/usage.service.js';
 
@@ -43,6 +47,7 @@ export class TranscribeController {
     private readonly ai: AiService,
     private readonly visitors: VisitorLimiter,
     private readonly usage: UsageService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   @Post()
@@ -50,9 +55,11 @@ export class TranscribeController {
   async transcribe(
     @Body({ schema: transcribeRequestSchema }) request: TranscribeRequest,
     @Ip() ip: string,
+    @Headers('origin') origin: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ): Promise<z.infer<typeof transcribeResponseSchema>> {
-    await this.bots.get(request.botId);
+    const bot = await this.bots.get(request.botId);
+    assertAllowedSite(bot, origin, this.env);
     this.visitors.check(ip, request.botId);
     const audio = Buffer.from(request.audio, 'base64');
     const type = AUDIO_TYPES[(await fileTypeFromBuffer(audio))?.ext ?? ''];

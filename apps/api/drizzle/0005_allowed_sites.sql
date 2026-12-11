@@ -1,0 +1,1 @@
+ALTER TABLE "bots" ADD COLUMN "allowed_sites" text[] DEFAULT '{}'::text[] NOT NULL;

@@ -13,6 +13,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Param,
   Patch,
@@ -48,8 +49,9 @@ export class BotsController {
   @Get(':botId/public')
   getPublic(
     @Param('botId', { schema: botIdSchema }) botId: string,
+    @Headers('origin') origin?: string,
   ): Promise<PublicBot> {
-    return this.service.getPublic(botId);
+    return this.service.getPublic(botId, origin);
   }
 
   @Patch(':botId')

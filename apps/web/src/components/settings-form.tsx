@@ -1,6 +1,11 @@
 'use client';
 
-import { type Bot, updateBotSchema } from '@asko/shared';
+import {
+  allowedSitesSchema,
+  type Bot,
+  MAX_ALLOWED_SITES,
+  updateBotSchema,
+} from '@asko/shared';
 import { useState } from 'react';
 import { useUpdateBot } from '@/lib/queries';
 import { Alert } from './ui/alert';
@@ -13,20 +18,34 @@ const FIELDS = [
   'welcomeMessage',
   'themeColor',
 ] as const;
-type Values = Pick<Bot, (typeof FIELDS)[number]>;
+type Values = Pick<Bot, (typeof FIELDS)[number]> & {
+  /** One website on each line, as the owner types them. */
+  sites: string;
+};
+
+const toLines = (sites: readonly string[]) => sites.join('\n');
+const fromLines = (text: string) =>
+  text
+    .split(/[\n,]/)
+    .map((site) => site.trim())
+    .filter(Boolean);
 
 export function SettingsForm({ bot }: { bot: Bot }) {
   const [edits, setEdits] = useState<Partial<Values>>({});
   const update = useUpdateBot();
 
-  const values: Values = { ...bot, ...edits };
-  const changes = Object.fromEntries(
+  const values: Values = { ...bot, sites: toLines(bot.allowedSites), ...edits };
+  const changes: Record<string, unknown> = Object.fromEntries(
     FIELDS.filter((f) => values[f] !== bot[f]).map((f) => [f, values[f]]),
   );
+  const sites = allowedSitesSchema.safeParse(fromLines(values.sites));
+  if (!sites.success || toLines(sites.data) !== toLines(bot.allowedSites)) {
+    changes.allowedSites = fromLines(values.sites);
+  }
   const dirty = Object.keys(changes).length > 0;
   const parsed = updateBotSchema.safeParse(changes);
   const issues = dirty && !parsed.success ? parsed.error.issues : [];
-  const errorFor = (field: keyof Values) =>
+  const errorFor = (field: (typeof FIELDS)[number]) =>
     issues.some((issue) => issue.path[0] === field)
       ? field === 'themeColor'
         ? 'Use a colour like #2563EB.'
@@ -102,6 +121,19 @@ export function SettingsForm({ bot }: { bot: Bot }) {
           />
         </Field>
       </div>
+      <Field
+        label="Websites (optional)"
+        hint={`One on each line, such as shop.com. Then the chat works only there, and on its subdomains such as www.shop.com. Empty means every website. Up to ${MAX_ALLOWED_SITES}.`}
+        error={sites.success ? undefined : sites.error.issues[0]?.message}
+      >
+        <textarea
+          className="input min-h-20"
+          value={values.sites}
+          placeholder="shop.com"
+          spellCheck={false}
+          onChange={(event) => set('sites')(event.target.value)}
+        />
+      </Field>
       {update.error && <Alert>{update.error.message}</Alert>}
       <div className="flex items-center gap-3">
         <Button

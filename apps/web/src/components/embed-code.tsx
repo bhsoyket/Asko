@@ -10,7 +10,7 @@ import { Button, buttonClass } from './ui/button';
 const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)\b/.test(API_URL);
 
 export function EmbedCode() {
-  const { id } = useCurrentBot();
+  const { id, allowedSites } = useCurrentBot();
   const code = embedCode(id);
   const [copied, setCopied] = useState(false);
   const block = useRef<HTMLElement>(null);
@@ -35,6 +35,12 @@ export function EmbedCode() {
           should show the chat.
         </p>
       </div>
+      {allowedSites.length > 0 && (
+        <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+          The chat works only on {allowedSites.join(', ')} and their subdomains,
+          as set in Bot settings. It does not show on other websites.
+        </p>
+      )}
       <pre className="rounded-xl bg-slate-900 p-4 text-sm wrap-anywhere whitespace-pre-wrap text-slate-100">
         <code ref={block}>{code}</code>
       </pre>

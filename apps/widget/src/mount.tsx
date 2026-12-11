@@ -1,6 +1,6 @@
 import { ChatSession } from '@asko/shared/browser';
 import { render } from 'preact';
-import { createApi } from './api';
+import { createApi, HttpError } from './api';
 import { loadChat, saveChat } from './saved-chat';
 import { refusal, textsFor } from './texts';
 import { Widget } from './widget';
@@ -26,7 +26,12 @@ export async function mountWidget({
   try {
     bot = await api.getBot();
   } catch (error) {
-    console.error('[asko] The chat could not be loaded.', error);
+    console.error(
+      error instanceof HttpError && error.status === 403
+        ? `[asko] ${location.hostname} is not in the list of websites in Bot settings, so the chat is not shown.`
+        : '[asko] The chat could not be loaded.',
+      error,
+    );
     host.remove();
     return undefined;
   }

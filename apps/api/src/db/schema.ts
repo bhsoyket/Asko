@@ -106,6 +106,11 @@ export const bots = pgTable(
     welcomeMessage: text('welcome_message')
       .notNull()
       .default('হ্যালো! আমি Asko। কীভাবে আপনাকে সাহায্য করতে পারি?'),
+    /** Host names, such as shop.com. Empty means every website. */
+    allowedSites: text('allowed_sites')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     createdAt: createdAt(),
   },
   (t) => [index('bots_owner_id_idx').on(t.ownerId)],

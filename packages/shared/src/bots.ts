@@ -11,6 +11,8 @@ export const botSchema = z.object({
   systemPrompt: z.string(),
   themeColor: z.string(),
   welcomeMessage: z.string(),
+  /** Websites that may show the chat. Empty means every website. */
+  allowedSites: z.array(z.string()),
   createdAt: z.iso.datetime(),
 });
 export type Bot = z.infer<typeof botSchema>;
@@ -35,6 +37,51 @@ const botNameSchema = z.string().trim().min(1).max(100);
 export const createBotSchema = z.strictObject({ name: botNameSchema });
 export type CreateBot = z.infer<typeof createBotSchema>;
 
+export const MAX_ALLOWED_SITES = 20;
+
+/** "https://www.shop.com/about" and "shop.com" both become a host name. */
+const siteSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(253)
+  .transform((site, ctx) => {
+    try {
+      const withScheme = /^[a-z][a-z\d+.-]*:\/\//i.test(site)
+        ? site
+        : `https://${site}`;
+      const { hostname, protocol } = new URL(withScheme);
+      if (/^https?:$/.test(protocol) && hostname.includes('.')) return hostname;
+      if (hostname === 'localhost') return hostname;
+    } catch {
+      // Reported below.
+    }
+    ctx.addIssue({
+      code: 'custom',
+      message: `“${site}” is not a website address. Write it like shop.com.`,
+    });
+    return z.NEVER;
+  });
+
+export const allowedSitesSchema = z
+  .array(siteSchema)
+  .max(MAX_ALLOWED_SITES, `Add up to ${MAX_ALLOWED_SITES} websites.`)
+  .transform((sites) => [...new Set(sites)]);
+
+/** A page on `origin` may use the bot. Pages on subdomains of a listed site too. */
+export function isAllowedSite(allowedSites: readonly string[], origin: string) {
+  if (allowedSites.length === 0) return true;
+  let host: string;
+  try {
+    host = new URL(origin).hostname;
+  } catch {
+    return false;
+  }
+  return allowedSites.some(
+    (site) => host === site || host.endsWith(`.${site}`),
+  );
+}
+
 export const updateBotSchema = z
   .strictObject({
     name: botNameSchema,
@@ -44,6 +91,7 @@ export const updateBotSchema = z
       .string()
       .regex(/^#[0-9a-f]{6}$/i, 'Use a colour like #2563EB'),
     welcomeMessage: z.string().trim().min(1).max(500),
+    allowedSites: allowedSitesSchema,
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, 'Nothing to update');
