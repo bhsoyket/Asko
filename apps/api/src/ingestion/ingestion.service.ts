@@ -1,4 +1,4 @@
-import type { SourceType } from '@asko/shared';
+import { createUrlSourceSchema, type SourceType } from '@asko/shared';
 import {
   Inject,
   Injectable,
@@ -10,6 +10,8 @@ import { and, eq, ne, sql } from 'drizzle-orm';
 import { AiService } from '../ai/ai.service.js';
 import { QuotaExhaustedError } from '../ai/retry.js';
 import { ENV, type Env } from '../config/env.js';
+import { CrawlerService } from '../crawler/crawler.service.js';
+import { websiteName } from '../crawler/website-name.js';
 import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { knowledgeChunks, sources } from '../db/schema.js';
@@ -53,6 +55,7 @@ export class IngestionService
     @Inject(ENV) private readonly env: Env,
     private readonly ai: AiService,
     private readonly storage: StorageService,
+    private readonly crawler: CrawlerService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -68,8 +71,7 @@ export class IngestionService
       .update(sources)
       .set({
         status: statusAfterFailure,
-        errorMessage:
-          'Processing was interrupted. Please upload the file again.',
+        errorMessage: 'Processing was interrupted. Please add it again.',
       })
       .where(eq(sources.status, 'processing'));
   }
@@ -92,12 +94,18 @@ export class IngestionService
     if (this.stopping) return;
     try {
       const data = await this.storage.get(job.storageKey);
-      const chunks = await parseToChunks(job, data, this.ai);
+      const { fileName, chunks } =
+        job.sourceType === 'url'
+          ? await this.readWebsite(data)
+          : {
+              fileName: job.fileName,
+              chunks: await parseToChunks(job, data, this.ai),
+            };
       const vectors = await this.ai.embedDocuments(
         chunks.map((chunk) => chunk.content),
-        job.fileName,
+        fileName,
       );
-      const saved = await this.save(job, chunks, vectors);
+      const saved = await this.save({ ...job, fileName }, chunks, vectors);
       // Not saved means the source was deleted while it was being processed.
       const unused = saved ? job.previousStorageKey : job.storageKey;
       if (unused) await this.storage.delete(unused);
@@ -105,6 +113,15 @@ export class IngestionService
       // On shutdown the database is closing. The next start cleans up instead.
       if (!this.stopping) await this.fail(job, error);
     }
+  }
+
+  private async readWebsite(data: Buffer) {
+    const source = createUrlSourceSchema.parse(JSON.parse(data.toString()));
+    const website = await this.crawler.read(source);
+    return {
+      fileName: websiteName(source.url, website),
+      chunks: website.chunks,
+    };
   }
 
   /** Swaps old chunks for new ones in one transaction, so a chat never sees a mix. */

@@ -1,13 +1,14 @@
 'use client';
 
 import type { Source } from '@asko/shared';
-import { ClipboardType } from 'lucide-react';
+import { ClipboardType, Globe } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { BOT_ID, useSourceMutation, useSources } from '@/lib/queries';
 import { Alert } from '../ui/alert';
 import { Button } from '../ui/button';
 import { Dialog } from '../ui/dialog';
+import { AddWebsiteDialog } from './add-website-dialog';
 import { Dropzone } from './dropzone';
 import { PasteTextDialog } from './paste-text-dialog';
 import { SourceCard } from './source-card';
@@ -25,6 +26,7 @@ const sameName = (a: string, b: string) =>
 export function SourcesPanel() {
   const sources = useSources();
   const [pasting, setPasting] = useState(false);
+  const [addingWebsite, setAddingWebsite] = useState(false);
   const [deleting, setDeleting] = useState<Source>();
   const [duplicates, setDuplicates] = useState<Required<Upload>[]>([]);
   const [errors, setErrors] = useState<{ id: string; text: string }[]>([]);
@@ -33,6 +35,9 @@ export function SourcesPanel() {
     replace
       ? api.replaceFile(BOT_ID, replace.id, file)
       : api.uploadFile(BOT_ID, file),
+  );
+  const refresh = useSourceMutation((source: Source) =>
+    api.refreshSource(BOT_ID, source.id),
   );
   const remove = useSourceMutation((source: Source) =>
     api.deleteSource(BOT_ID, source.id),
@@ -80,14 +85,20 @@ export function SourcesPanel() {
   return (
     <div className="flex flex-col gap-4">
       <Dropzone onFiles={addFiles} />
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h2 className="font-semibold">
           Sources{sources.data ? ` (${sources.data.length})` : ''}
         </h2>
-        <Button onClick={() => setPasting(true)}>
-          <ClipboardType className="size-4" aria-hidden />
-          Paste text
-        </Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button onClick={() => setAddingWebsite(true)}>
+            <Globe className="size-4" aria-hidden />
+            Add website
+          </Button>
+          <Button onClick={() => setPasting(true)}>
+            <ClipboardType className="size-4" aria-hidden />
+            Paste text
+          </Button>
+        </div>
       </div>
 
       {errors.map(({ id, text }) => (
@@ -103,8 +114,8 @@ export function SourcesPanel() {
       {sources.isPending && <p className="text-slate-600">Loading sources…</p>}
       {sources.data?.length === 0 && (
         <p className="rounded-xl bg-slate-50 p-4 text-slate-700">
-          Nothing here yet. Add your price list, return policy or delivery
-          information, then ask about it in the test chat.
+          Nothing here yet. Add your website, price list, return policy or
+          delivery information, then ask about it in the test chat.
         </p>
       )}
       <ul className="flex flex-col gap-2">
@@ -113,12 +124,21 @@ export function SourcesPanel() {
             key={source.id}
             source={source}
             onReplace={(file) => start([{ file, replace: source }])}
+            onRefresh={() =>
+              refresh.mutate(source, {
+                onError: (error) => showError(source.fileName, error),
+              })
+            }
             onDelete={() => setDeleting(source)}
           />
         ))}
       </ul>
 
       {pasting && <PasteTextDialog onClose={() => setPasting(false)} />}
+
+      {addingWebsite && (
+        <AddWebsiteDialog onClose={() => setAddingWebsite(false)} />
+      )}
 
       {deleting && (
         <Dialog

@@ -9,6 +9,7 @@ export const testEnv: Env = {
   GEMINI_EMBEDDING_MODEL: 'test-embedding',
   UPLOAD_DIR: join(tmpdir(), 'asko-test-uploads'),
   WIDGET_FILE: join(tmpdir(), 'asko-test-widget.js'),
+  CRAWL_ALLOWED_HOSTS: [],
   MAX_UPLOAD_MB: 1,
   API_PORT: 4000,
   API_PUBLIC_URL: 'http://api.test',

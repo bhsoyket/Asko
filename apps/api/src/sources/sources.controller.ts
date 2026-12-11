@@ -2,6 +2,8 @@ import {
   botIdSchema,
   type CreateTextSource,
   createTextSourceSchema,
+  type CreateUrlSource,
+  createUrlSourceSchema,
   type Source,
 } from '@asko/shared';
 import {
@@ -52,6 +54,24 @@ export class SourcesController {
     @Body({ schema: createTextSourceSchema }) body: CreateTextSource,
   ): Promise<Source> {
     return this.service.createFromText(botId, body);
+  }
+
+  @Post('url')
+  @HttpCode(202)
+  addUrl(
+    @Param('botId', { schema: botIdSchema }) botId: string,
+    @Body({ schema: createUrlSourceSchema }) body: CreateUrlSource,
+  ): Promise<Source> {
+    return this.service.createFromUrl(botId, body);
+  }
+
+  @Post(':sourceId/refresh')
+  @HttpCode(202)
+  refresh(
+    @Param('botId', { schema: botIdSchema }) botId: string,
+    @Param('sourceId', { schema: sourceIdSchema }) sourceId: string,
+  ): Promise<Source> {
+    return this.service.refresh(botId, sourceId);
   }
 
   @Put(':sourceId/file')

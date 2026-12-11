@@ -25,6 +25,19 @@ const envSchema = databaseEnvSchema.extend({
     .string()
     .default('../widget/dist/asko-widget.js')
     .transform((file) => resolve(APP_ROOT, file)),
+  /**
+   * Hosts that the website reader may open although they are not on the public
+   * internet. Only for trying it on localhost: leave it empty on a real server.
+   */
+  CRAWL_ALLOWED_HOSTS: z
+    .string()
+    .default('')
+    .transform((hosts) =>
+      hosts
+        .split(',')
+        .map((host) => host.trim().toLowerCase())
+        .filter(Boolean),
+    ),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(20),
   API_PORT: z.coerce.number().int().positive().default(4000),
   /** Where visitors' browsers reach this API. Image links start with it. */

@@ -5,10 +5,20 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import request from 'supertest';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  vi,
+} from 'vitest';
 import { createTestApp } from '../../test/create-test-app.js';
 import { FakeAi } from '../../test/fake-ai.js';
 import { testEnv } from '../../test/test-env.js';
+import { CrawlerService } from '../crawler/crawler.service.js';
+import { PageError } from '../crawler/web-client.js';
 import { createDb, type Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { bots, knowledgeChunks, sources } from '../db/schema.js';
@@ -334,5 +344,84 @@ describe('sources API', () => {
     await expect(
       createTestApp({ env: { GEMINI_EMBEDDING_MODEL: 'newer-model' } }),
     ).rejects.toThrow(/test-embedding/);
+  });
+
+  describe('websites', () => {
+    let read: MockInstance<CrawlerService['read']>;
+    const website = (text: string) => ({
+      pages: 3,
+      partial: false,
+      chunks: [{ content: text, images: [] }],
+    });
+    const addUrl = (body: object) => api().post(`${url}/url`).send(body);
+
+    beforeEach(() => {
+      read = vi
+        .spyOn(app.get(CrawlerService), 'read')
+        .mockResolvedValue(website('Delivery in the whole country'));
+    });
+
+    it('reads a website in the background', async () => {
+      const res = await addUrl({ url: 'www.shop.test', wholeSite: true });
+      expect(res.status).toBe(202);
+      expect(res.body).toMatchObject({
+        fileName: 'shop.test',
+        sourceType: 'url',
+        status: 'processing',
+      });
+      expect(await listed()).toMatchObject([
+        { fileName: 'shop.test (3 pages)', status: 'ready', chunkCount: 1 },
+      ]);
+      expect(read).toHaveBeenCalledWith({
+        url: 'https://www.shop.test',
+        wholeSite: true,
+      });
+      expect(await chunks()).toEqual(['Delivery in the whole country']);
+    });
+
+    it('reads it again, and keeps the old content when that fails', async () => {
+      const { body } = await addUrl({ url: 'shop.test', wholeSite: true });
+      await idle();
+      read.mockResolvedValueOnce(website('New text'));
+      await api().post(`${url}/${body.id}/refresh`).expect(202);
+      await idle();
+      expect(await chunks()).toEqual(['New text']);
+
+      read.mockRejectedValueOnce(new PageError('The website is down.'));
+      await api().post(`${url}/${body.id}/refresh`).expect(202);
+      expect(await listed()).toMatchObject([
+        { status: 'ready', errorMessage: 'The website is down.' },
+      ]);
+      expect(await chunks()).toEqual(['New text']);
+      // The address is still there for the next try.
+      expect(files()).toHaveLength(1);
+    });
+
+    it('does not read it twice at the same time', async () => {
+      const gate = Promise.withResolvers<void>();
+      ai.gate = gate.promise;
+      const { body } = await addUrl({ url: 'shop.test', wholeSite: false });
+      await api().post(`${url}/${body.id}/refresh`).expect(409);
+      gate.resolve();
+      await idle();
+    });
+
+    it('refuses addresses that are not websites', async () => {
+      for (const address of [
+        '',
+        'file:///etc/passwd',
+        'ftp://shop.test',
+        'https://user:secret@shop.test',
+      ]) {
+        const res = await addUrl({ url: address, wholeSite: false });
+        expect(res.status).toBe(400);
+      }
+      expect(read).not.toHaveBeenCalled();
+    });
+
+    it('refuses to read a file again', async () => {
+      const id = await addText('Prices');
+      await api().post(`${url}/${id}/refresh`).expect(400);
+    });
   });
 });

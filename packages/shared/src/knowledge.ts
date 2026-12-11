@@ -47,6 +47,34 @@ export const createTextSourceSchema = z.strictObject({
 });
 export type CreateTextSource = z.infer<typeof createTextSourceSchema>;
 
+/** How many pages of one website are read. */
+export const MAX_CRAWL_PAGES = 50;
+
+export const createUrlSourceSchema = z.strictObject({
+  /** People type "example.com", so the https:// is added for them. */
+  url: z
+    .string()
+    .trim()
+    .min(1)
+    .max(2000)
+    .transform((url) =>
+      /^[a-z][a-z\d+.-]*:\/\//i.test(url) ? url : `https://${url}`,
+    )
+    .pipe(
+      z.url({
+        protocol: /^https?$/,
+        error: 'Enter a website address, such as example.com.',
+      }),
+    )
+    .refine((url) => {
+      const { username, password } = new URL(url);
+      return !username && !password;
+    }, 'The address must not contain a password.'),
+  /** Follow the links to the other pages too. */
+  wholeSite: z.boolean(),
+});
+export type CreateUrlSource = z.infer<typeof createUrlSourceSchema>;
+
 export const chunkImageSchema = z.object({
   url: z.string().min(1),
   caption: z.string(),

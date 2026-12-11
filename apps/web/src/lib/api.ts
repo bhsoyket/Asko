@@ -3,6 +3,7 @@ import {
   botSchema,
   type ChatRequest,
   type CreateTextSource,
+  type CreateUrlSource,
   healthResponseSchema,
   type Source,
   sourceSchema,
@@ -81,6 +82,14 @@ export const api = {
   },
   async addText(botId: string, body: CreateTextSource): Promise<void> {
     await request(`/bots/${botId}/sources/text`, json('POST', body));
+  },
+  async addUrl(botId: string, body: CreateUrlSource): Promise<void> {
+    await request(`/bots/${botId}/sources/url`, json('POST', body));
+  },
+  async refreshSource(botId: string, sourceId: string): Promise<void> {
+    await request(`/bots/${botId}/sources/${sourceId}/refresh`, {
+      method: 'POST',
+    });
   },
   async deleteSource(botId: string, sourceId: string): Promise<void> {
     await request(`/bots/${botId}/sources/${sourceId}`, { method: 'DELETE' });

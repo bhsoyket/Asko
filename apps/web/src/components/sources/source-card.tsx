@@ -18,14 +18,18 @@ const badges: Record<SourceType, string> = {
 export function SourceCard({
   source,
   onReplace,
+  onRefresh,
   onDelete,
 }: {
   source: Source;
   onReplace: (file: File) => void;
+  /** Reads a website again. */
+  onRefresh: () => void;
   onDelete: () => void;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const processing = source.status === 'processing';
+  const isWebsite = source.sourceType === 'url';
 
   return (
     <li className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3">
@@ -60,10 +64,10 @@ export function SourceCard({
         }}
       />
       <IconButton
-        label={`Replace ${source.fileName}`}
-        title="Replace with a new file"
+        label={`${isWebsite ? 'Read again' : 'Replace'} ${source.fileName}`}
+        title={isWebsite ? 'Read again' : 'Replace with a new file'}
         disabled={processing}
-        onClick={() => fileInput.current?.click()}
+        onClick={isWebsite ? onRefresh : () => fileInput.current?.click()}
       >
         <RefreshCw className="size-4" aria-hidden />
       </IconButton>

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 import { BotsModule } from '../bots/bots.module.js';
 import { ENV, type Env } from '../config/env.js';
+import { CrawlerService } from '../crawler/crawler.service.js';
 import { ImagesController } from '../images/images.controller.js';
 import { IngestionService } from '../ingestion/ingestion.service.js';
 import { StorageService } from '../storage/storage.service.js';
@@ -21,6 +22,6 @@ import { SourcesService } from './sources.service.js';
     }),
   ],
   controllers: [SourcesController, ImagesController],
-  providers: [SourcesService, IngestionService, StorageService],
+  providers: [SourcesService, IngestionService, StorageService, CrawlerService],
 })
 export class SourcesModule {}

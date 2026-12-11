@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { CreateTextSource, Source } from '@asko/shared';
+import type { CreateTextSource, CreateUrlSource, Source } from '@asko/shared';
 import {
   BadRequestException,
   ConflictException,
@@ -19,15 +19,24 @@ import { BotsService } from '../bots/bots.service.js';
 import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { sources } from '../db/schema.js';
+import { websiteName } from '../crawler/website-name.js';
 import { detectSourceType } from '../ingestion/detect-type.js';
 import { IngestionError } from '../ingestion/ingestion-error.js';
-import { IngestionService } from '../ingestion/ingestion.service.js';
+import {
+  type IngestionJob,
+  IngestionService,
+} from '../ingestion/ingestion.service.js';
 import { StorageService } from '../storage/storage.service.js';
 
 export interface UploadedFile {
   originalname: string;
   buffer: Buffer;
 }
+
+type StoredFile = Pick<
+  IngestionJob,
+  'fileName' | 'sourceType' | 'storageKey' | 'fileUrl'
+>;
 
 /** Large enough to look sharp on a phone held upright. */
 const MAX_IMAGE_SIZE = 1600;
@@ -60,9 +69,25 @@ export class SourcesService {
     });
   }
 
+  /** Storage keeps the address, so the website can be read again later. */
+  async createFromUrl(botId: string, body: CreateUrlSource): Promise<Source> {
+    await this.bots.get(botId);
+    const storageKey = `${botId}/${randomUUID()}`;
+    await this.storage.put(storageKey, Buffer.from(JSON.stringify(body)));
+    return this.insert(botId, {
+      fileName: websiteName(body.url),
+      sourceType: 'url',
+      storageKey,
+      fileUrl: null,
+    });
+  }
+
   async create(botId: string, file: UploadedFile): Promise<Source> {
     await this.bots.get(botId);
-    const stored = await this.store(botId, file);
+    return this.insert(botId, await this.store(botId, file));
+  }
+
+  private async insert(botId: string, stored: StoredFile): Promise<Source> {
     const [row] = await this.db
       .insert(sources)
       .values({ botId, ...stored })
@@ -79,7 +104,43 @@ export class SourcesService {
   ): Promise<Source> {
     await this.find(botId, sourceId);
     const stored = await this.store(botId, file);
-    // The status check is part of the update, so two replaces cannot both start.
+    const row = await this.startUpdate(botId, sourceId);
+    if (!row) {
+      await this.storage.delete(stored.storageKey);
+      throw stillProcessing();
+    }
+    this.ingestion.enqueue({
+      sourceId,
+      botId,
+      ...stored,
+      previousStorageKey: row.storageKey,
+    });
+    return this.toSource(row);
+  }
+
+  /** Reads a website again. Its old content stays in use until that has worked. */
+  async refresh(botId: string, sourceId: string): Promise<Source> {
+    const { sourceType } = await this.find(botId, sourceId);
+    if (sourceType !== 'url') {
+      throw new BadRequestException('Only a website can be read again.');
+    }
+    const row = await this.startUpdate(botId, sourceId);
+    if (!row) throw stillProcessing();
+    const { fileName, storageKey, fileUrl } = row;
+    this.ingestion.enqueue({
+      sourceId,
+      botId,
+      fileName,
+      sourceType,
+      storageKey,
+      fileUrl,
+    });
+    return this.toSource(row);
+  }
+
+  /** Nothing is returned when the source is already being processed. */
+  private async startUpdate(botId: string, sourceId: string) {
+    // The status check is part of the update, so two updates cannot both start.
     const [row] = await this.db
       .update(sources)
       .set({ status: 'processing', errorMessage: null })
@@ -91,17 +152,7 @@ export class SourcesService {
         ),
       )
       .returning();
-    if (!row) {
-      await this.storage.delete(stored.storageKey);
-      throw new ConflictException('This source is still being processed.');
-    }
-    this.ingestion.enqueue({
-      sourceId,
-      botId,
-      ...stored,
-      previousStorageKey: row.storageKey,
-    });
-    return this.toSource(row);
+    return row;
   }
 
   /** The chunks go with the row, through the foreign key. */
@@ -114,15 +165,16 @@ export class SourcesService {
     await this.storage.delete(row.storageKey);
   }
 
-  private async find(botId: string, sourceId: string): Promise<void> {
+  private async find(botId: string, sourceId: string) {
     const [row] = await this.db
-      .select({ id: sources.id })
+      .select({ sourceType: sources.sourceType })
       .from(sources)
       .where(and(eq(sources.id, sourceId), eq(sources.botId, botId)));
     if (!row) throw new NotFoundException('Source not found');
+    return row;
   }
 
-  private async store(botId: string, file: UploadedFile) {
+  private async store(botId: string, file: UploadedFile): Promise<StoredFile> {
     const fileName = file.originalname.normalize('NFC').slice(-255);
     try {
       const sourceType = await detectSourceType(fileName, file.buffer);
@@ -160,4 +212,8 @@ export class SourcesService {
       createdAt: row.createdAt.toISOString(),
     };
   }
+}
+
+function stillProcessing(): ConflictException {
+  return new ConflictException('This source is still being processed.');
 }
