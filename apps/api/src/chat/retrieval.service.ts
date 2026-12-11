@@ -9,7 +9,11 @@ import { knowledgeChunks, sources } from '../db/schema.js';
 import { publicImageUrl } from '../images/image-url.js';
 import { productName } from '../images/product-name.js';
 
-const MAX_CHUNKS = 6;
+/** These are always passed on. Enough when the answer is in a document. */
+const MAIN_CHUNKS = 6;
+/** "Which sarees do you have?" needs many rows. Each is short, so more of them fit. */
+const MAX_CHUNKS = 20;
+const MAX_CHARACTERS = 6_000;
 /** A size such as "2XL" also looks like a code, so room is left for similar chunks. */
 const MAX_CODE_CHUNKS = 3;
 const MAX_CODES = 5;
@@ -17,11 +21,11 @@ const MAX_CODES = 5;
 const MAX_PHOTO_NAMES = 2;
 const MAX_CHUNKS_PER_NAME = 3;
 /**
- * In early tests, relevant chunks scored 0.73 to 0.85 and unrelated ones 0.52 to 0.65.
- * Kept low on purpose: the prompt handles a weak match, but nothing can bring back
- * a chunk that was dropped. To be tuned on real questions in roadmap step 8.
+ * No limit separates useful chunks (0.63 and up) from useless ones (up to 0.71), see
+ * docs/evaluation.md. So this one only keeps out what has nothing to do with the
+ * question. The prompt handles a weak match, but nothing brings back a dropped chunk.
  */
-const MIN_SIMILARITY = 0.6;
+const MIN_SIMILARITY = 0.5;
 
 export interface RetrievedChunk {
   content: string;
@@ -86,7 +90,7 @@ export class RetrievalService {
       this.withCode(botId, findCodes(text), vector),
       this.closest(botId, vector),
     ]);
-    return unique([...exact, ...similar]).slice(0, MAX_CHUNKS);
+    return withinLimits(unique([...exact, ...similar]));
   }
 
   private toChunk({ content, images }: Row): RetrievedChunk {
@@ -132,6 +136,14 @@ export class RetrievalService {
 
 function unique(rows: Row[]): Row[] {
   return [...new Map(rows.map((row) => [row.id, row])).values()];
+}
+
+function withinLimits(rows: Row[]): Row[] {
+  let characters = 0;
+  return rows.slice(0, MAX_CHUNKS).filter((row, i) => {
+    characters += row.content.length;
+    return i < MAIN_CHUNKS || characters <= MAX_CHARACTERS;
+  });
 }
 
 /** Product codes such as "SB-068" or "A54", and long numbers such as a barcode. */

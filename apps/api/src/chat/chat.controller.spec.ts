@@ -116,6 +116,18 @@ describe('chat stream', () => {
     expect(promptText()).not.toMatch(/Price: [129]\b/);
   });
 
+  it('passes on many short rows, but only a few long texts', async () => {
+    const used = () => promptText().match(/item/g)?.length;
+    for (let i = 0; i < 25; i++) await addChunk(DEFAULT_BOT_ID, 'item', 5);
+    await chat();
+    expect(used()).toBe(20);
+
+    const long = `item ${'x'.repeat(995)}`;
+    for (let i = 0; i < 10; i++) await addChunk(DEFAULT_BOT_ID, long, 0);
+    await chat();
+    expect(used()).toBe(6);
+  });
+
   it('searches with the rewritten question, but answers the original', async () => {
     ai.rewritten = 'সুতির পাঞ্জাবির দাম কত?';
     await chat({

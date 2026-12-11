@@ -1,0 +1,9 @@
+Nokshi Bazar: contact and shop
+
+Our showroom is at House 12, Road 5, Dhanmondi, Dhaka. It is open from 10 am to 9 pm, Saturday to Thursday. It is closed on Friday.
+
+Call or WhatsApp 01700-000000 for help with an order. We answer between 10 am and 8 pm. Email: help@nokshibazar.example
+
+Orders for 20 pieces or more get wholesale prices. Call us for a quote.
+
+To cancel an order, call us before it has been handed to the courier. An order that is already on its way cannot be cancelled, but it can be returned within 7 days.

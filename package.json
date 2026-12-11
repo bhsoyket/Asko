@@ -16,7 +16,8 @@
     "typecheck": "pnpm build:shared && pnpm -r typecheck",
     "lint": "oxlint --type-aware --deny-warnings && prettier --check .",
     "format": "prettier --write .",
-    "test": "pnpm build:shared && pnpm -r test"
+    "test": "pnpm build:shared && pnpm -r test",
+    "eval": "pnpm build:shared && pnpm --filter @asko/api eval"
   },
   "devDependencies": {
     "oxlint": "^1.97.0",
