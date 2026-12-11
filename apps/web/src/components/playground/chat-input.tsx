@@ -1,11 +1,6 @@
 'use client';
 
-import {
-  addSpoken,
-  type Bot,
-  prepareChatImage,
-  type SpeechLanguage,
-} from '@asko/shared';
+import { addSpoken, type Bot, prepareChatImage } from '@asko/shared';
 import {
   ImagePlus,
   LoaderCircle,
@@ -50,14 +45,22 @@ export function ChatInput({
     if (box && voice.heard) box.scrollTop = box.scrollHeight;
   }, [voice.heard]);
 
-  const text = draft.trim();
-  const canSend =
-    (text.length > 0 || image !== undefined) &&
-    !streaming &&
-    voice.phase === 'idle';
+  const isSpeaking = voice.phase !== 'idle';
+  // So that Enter sends what is being said.
+  useEffect(() => {
+    if (voice.phase === 'recording') textInput.current?.focus();
+  }, [voice.phase]);
 
-  function send() {
+  const canSend =
+    (draft.trim().length > 0 || image !== undefined || isSpeaking) &&
+    !streaming;
+
+  async function send() {
     if (!canSend) return;
+    const spoken = isSpeaking ? await voice.dictation.finish() : '';
+    if (spoken === undefined) return;
+    const text = addSpoken(draft, spoken, MAX_MESSAGE_LENGTH).trim();
+    if (!text && !image) return;
     onSend(text, image);
     setDraft('');
     setImage(undefined);
@@ -79,7 +82,7 @@ export function ChatInput({
       className="flex flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        send();
+        void send();
       }}
     >
       {error && <Alert onDismiss={() => setError(undefined)}>{error}</Alert>}
@@ -88,7 +91,7 @@ export function ChatInput({
           {voice.error}
         </Alert>
       )}
-      {voice.phase !== 'idle' && (
+      {isSpeaking && (
         <div className="flex items-center gap-2 px-1 text-sm text-slate-700">
           {voice.phase === 'recording' ? (
             <>
@@ -106,12 +109,6 @@ export function ChatInput({
               <LoaderCircle className="size-4 animate-spin" aria-hidden />
               <span role="status">Writing down what you said…</span>
             </>
-          )}
-          {voice.live && (
-            <SpeechLanguageSwitch
-              language={voice.language}
-              onChange={(language) => voice.dictation.setLanguage(language)}
-            />
           )}
           <Button
             variant="ghost"
@@ -189,7 +186,7 @@ export function ChatInput({
           className="input field-sizing-content max-h-40 min-h-11 flex-1 resize-none"
           rows={1}
           value={addSpoken(draft, voice.heard, MAX_MESSAGE_LENGTH)}
-          readOnly={voice.live}
+          readOnly={isSpeaking}
           maxLength={MAX_MESSAGE_LENGTH}
           placeholder="Ask something as a customer would"
           onChange={(event) => setDraft(event.target.value)}
@@ -209,7 +206,7 @@ export function ChatInput({
               !event.nativeEvent.isComposing
             ) {
               event.preventDefault();
-              send();
+              void send();
             }
           }}
         />
@@ -230,38 +227,5 @@ export function ChatInput({
         )}
       </div>
     </form>
-  );
-}
-
-const LANGUAGES = [
-  { code: 'bn-BD', name: 'বাংলা' },
-  { code: 'en-US', name: 'English' },
-] as const;
-
-function SpeechLanguageSwitch({
-  language,
-  onChange,
-}: {
-  language: SpeechLanguage;
-  onChange: (language: SpeechLanguage) => void;
-}) {
-  return (
-    <span
-      role="group"
-      aria-label="Language you speak"
-      className="flex rounded-lg bg-slate-100 p-0.5"
-    >
-      {LANGUAGES.map(({ code, name }) => (
-        <button
-          key={code}
-          type="button"
-          aria-pressed={language === code}
-          onClick={() => onChange(code)}
-          className="rounded-md px-2.5 py-1 text-slate-700 aria-pressed:bg-white aria-pressed:font-medium aria-pressed:text-slate-950 aria-pressed:shadow-sm"
-        >
-          {name}
-        </button>
-      ))}
-    </span>
   );
 }

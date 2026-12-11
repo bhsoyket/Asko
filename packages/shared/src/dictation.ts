@@ -13,14 +13,13 @@ export interface DictationState {
   live: boolean;
   /** What was said so far. Only when `live`. */
   heard: string;
-  language: SpeechLanguage;
   error?: string | undefined;
 }
 
 export type DictationProblem = 'denied' | 'unavailable' | 'failed' | 'silent';
 
 export interface DictationOptions {
-  /** Used until the visitor has chosen a language. */
+  /** The one to expect. The visitor can speak the other one too. */
   language: SpeechLanguage;
   /** For browsers that cannot write during speaking. */
   transcribe: (audio: string, signal: AbortSignal) => Promise<string>;
@@ -31,20 +30,18 @@ export interface DictationOptions {
   record?: typeof recordSpeech;
 }
 
-const LANGUAGE_KEY = 'asko-speech-language';
-
 /** Speech to text for a message box. */
 export class Dictation extends Store<DictationState> {
   private request: AbortController | undefined;
   private current: Pick<LiveSpeech, 'stop' | 'cancel'> | undefined;
   private liveFails = false;
+  private onFinished: ((text: string | undefined) => void) | undefined;
 
   constructor(private readonly options: DictationOptions) {
     super({
       phase: 'idle',
       live: false,
       heard: '',
-      language: savedLanguage() ?? options.language,
     });
   }
 
@@ -58,7 +55,8 @@ export class Dictation extends Store<DictationState> {
     try {
       const text = (await this.listen(signal)) ?? (await this.record(signal));
       if (signal.aborted) return;
-      if (text) this.options.onText(text);
+      if (this.onFinished) this.finished(text);
+      else if (text) this.options.onText(text);
       else error = this.options.describeError('silent');
     } catch (cause) {
       const problem =
@@ -80,25 +78,25 @@ export class Dictation extends Store<DictationState> {
     this.current?.stop();
   }
 
+  /**
+   * Stops and gives the text to the caller instead of to `onText`, for a message that
+   * is sent while the microphone is on. Undefined when it failed or was cancelled.
+   */
+  finish(): Promise<string | undefined> {
+    if (!this.request || this.onFinished) return Promise.resolve(undefined);
+    const finished = new Promise<string | undefined>((resolve) => {
+      this.onFinished = resolve;
+    });
+    if (this.get().phase === 'idle') this.cancel();
+    else this.stop();
+    return finished;
+  }
+
   cancel(): void {
     if (!this.request) return;
     this.request.abort();
     this.current?.cancel();
     this.reset();
-  }
-
-  /** Starts again, because what was heard in the wrong language is no use. */
-  setLanguage(language: SpeechLanguage): void {
-    if (language === this.get().language) return;
-    try {
-      localStorage.setItem(LANGUAGE_KEY, language);
-    } catch {
-      // Storage is blocked. The choice then lasts until the page is left.
-    }
-    const running = this.request !== undefined;
-    this.cancel();
-    this.change({ language });
-    if (running) void this.start();
   }
 
   dismissError(): void {
@@ -111,7 +109,7 @@ export class Dictation extends Store<DictationState> {
     const { listen = listenLive } = this.options;
     try {
       const speech = listen({
-        language: this.get().language,
+        language: this.options.language,
         onStart: () => {
           if (!signal.aborted) this.change({ phase: 'recording', live: true });
         },
@@ -146,7 +144,13 @@ export class Dictation extends Store<DictationState> {
     return transcribe(audio, signal);
   }
 
+  private finished(text: string | undefined): void {
+    this.onFinished?.(text);
+    this.onFinished = undefined;
+  }
+
   private reset(): void {
+    this.finished(undefined);
     this.request = undefined;
     this.current = undefined;
     this.change({ phase: 'idle', live: false, heard: '' });
@@ -154,15 +158,6 @@ export class Dictation extends Store<DictationState> {
 
   private change(changes: Partial<DictationState>): void {
     this.set({ ...this.get(), ...changes });
-  }
-}
-
-function savedLanguage(): SpeechLanguage | undefined {
-  try {
-    const saved = localStorage.getItem(LANGUAGE_KEY);
-    return saved === 'bn-BD' || saved === 'en-US' ? saved : undefined;
-  } catch {
-    return undefined;
   }
 }
 

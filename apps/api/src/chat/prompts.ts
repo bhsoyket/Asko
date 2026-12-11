@@ -1,6 +1,5 @@
-import type { ChatMessage } from '@asko/shared';
+import { type ChatMessage, messageLanguage } from '@asko/shared';
 import { imagePart, type Prompt } from '../ai/ai.service.js';
-import { answerLanguage } from './answer-language.js';
 import { toLatinDigits } from './digits.js';
 import type { RetrievedChunk } from './retrieval.service.js';
 
@@ -135,7 +134,7 @@ export function answerPrompt(input: {
             : []),
           {
             text: input.message
-              ? `Customer's message:\n${toLatinDigits(input.message)}\n\n(${LANGUAGE_REMINDER[answerLanguage(input.message) ?? 'unclear']} Copy numbers with the digits 0-9.)`
+              ? `Customer's message:\n${toLatinDigits(input.message)}\n\n(${LANGUAGE_REMINDER[messageLanguage(input.message) ?? 'unclear']} Copy numbers with the digits 0-9.)`
               : 'The customer sent only the photo. Tell them if the shop has this product, and its price if you know it. Write in the language of the conversation so far, or in Bangla if there is none. Copy numbers with the digits 0-9.',
           },
         ],

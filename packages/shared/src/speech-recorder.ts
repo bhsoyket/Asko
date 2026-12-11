@@ -34,7 +34,8 @@ export async function recordSpeech(): Promise<SpeechRecording> {
   }
 }
 
-async function openMicrophone(): Promise<MediaStream> {
+/** Throws MicrophoneError. Whoever opens it has to stop its tracks. */
+export async function openMicrophone(): Promise<MediaStream> {
   // Browsers leave these out on pages without HTTPS.
   if (!globalThis.navigator?.mediaDevices || !('MediaRecorder' in globalThis)) {
     throw new MicrophoneError('unavailable');

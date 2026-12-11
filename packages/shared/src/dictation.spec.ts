@@ -84,22 +84,45 @@ it('keeps what was heard when the browser ends with an error', async () => {
   expect(heard).toEqual(['দাম কত']);
 });
 
-it('starts again in the other language', async () => {
+it('gives the text to a message that is sent while speaking', async () => {
   const { dictation, heard } = live();
-  const first = dictation.start();
-  const bangla = FakeRecognition.last;
-  bangla.emit('start');
-  bangla.hear('ইউ হ্যাভ');
-  dictation.setLanguage('en-US');
-  expect(bangla.aborted).toBe(true);
-  await first;
-  const english = FakeRecognition.last;
-  expect(english.lang).toBe('en-US');
-  english.emit('start');
-  expect(dictation.get()).toMatchObject({ phase: 'recording', heard: '' });
-  english.hear('do you have');
-  dictation.stop();
-  await vi.waitFor(() => expect(heard).toEqual(['do you have']));
+  const done = dictation.start();
+  FakeRecognition.last.emit('start');
+  FakeRecognition.last.hear('দাম কত');
+  const spoken = dictation.finish();
+  expect(await dictation.finish()).toBeUndefined();
+  expect(await spoken).toBe('দাম কত');
+  await done;
+
+  vi.unstubAllGlobals();
+  const recording = setup();
+  void recording.dictation.start();
+  await vi.waitFor(() =>
+    expect(recording.dictation.get().phase).toBe('recording'),
+  );
+  expect(await recording.dictation.finish()).toBe('from the recording');
+  expect([...heard, ...recording.heard]).toEqual([]);
+});
+
+it('sends nothing when the speech was cancelled or could not be written', async () => {
+  const { dictation } = live();
+  void dictation.start();
+  FakeRecognition.last.emit('start');
+  FakeRecognition.last.stop = () => {};
+  const spoken = dictation.finish();
+  dictation.cancel();
+  expect(await spoken).toBeUndefined();
+
+  vi.unstubAllGlobals();
+  const busy = setup({
+    transcribe: async () => {
+      throw new Error('busy');
+    },
+  });
+  void busy.dictation.start();
+  await vi.waitFor(() => expect(busy.dictation.get().phase).toBe('recording'));
+  expect(await busy.dictation.finish()).toBeUndefined();
+  expect(busy.dictation.get().error).toBe('failed');
 });
 
 it.each(['no recogniser', 'network', 'language-not-supported'])(

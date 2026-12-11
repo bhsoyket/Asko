@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { answerLanguage } from './answer-language.js';
+import { messageLanguage } from './language.js';
 
 it.each([
   ['Classic White Sneaker এর দাম কত?', 'Bangla'],
@@ -13,5 +13,5 @@ it.each([
   ['hello', undefined],
   ['', undefined],
 ])('%s → %s', (message, language) => {
-  expect(answerLanguage(message)).toBe(language);
+  expect(messageLanguage(message)).toBe(language);
 });

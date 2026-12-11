@@ -7,11 +7,6 @@ import { useStore } from './use-store';
 
 const MAX_MESSAGE_LENGTH = 2_000;
 
-const LANGUAGES = [
-  { code: 'bn-BD', name: 'বাংলা' },
-  { code: 'en-US', name: 'English' },
-] as const;
-
 export function ChatInput({
   open,
   api,
@@ -69,8 +64,13 @@ export function ChatInput({
     if (box && voice.heard) box.scrollTop = box.scrollHeight;
   }, [voice.heard]);
 
-  const text = draft.trim();
-  const canSend = (text || image) && !streaming && voice.phase === 'idle';
+  const isSpeaking = voice.phase !== 'idle';
+  // So that Enter sends what is being said.
+  useEffect(() => {
+    if (voice.phase === 'recording') textInput.current?.focus();
+  }, [voice.phase]);
+
+  const canSend = (draft.trim() || image || isSpeaking) && !streaming;
   const problem = error ?? voice.error;
 
   function dismissErrors() {
@@ -78,8 +78,12 @@ export function ChatInput({
     if (voice.error) dictation.dismissError();
   }
 
-  function send() {
+  async function send() {
     if (!canSend) return;
+    const spoken = isSpeaking ? await dictation.finish() : '';
+    if (spoken === undefined) return;
+    const text = addSpoken(draft, spoken, MAX_MESSAGE_LENGTH).trim();
+    if (!text && !image) return;
     onSend(text, image);
     setDraft('');
     setImage(undefined);
@@ -100,7 +104,7 @@ export function ChatInput({
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        send();
+        void send();
       }}
     >
       {problem && (
@@ -108,29 +112,12 @@ export function ChatInput({
           {problem}
         </div>
       )}
-      {voice.phase !== 'idle' && (
+      {isSpeaking && (
         <div class="voice">
           {voice.phase === 'recording' && <i />}
           <span role="status">
             {voice.phase === 'recording' ? texts.listening : texts.transcribing}
           </span>
-          {voice.live && (
-            <span
-              class="languages"
-              role="group"
-              aria-label={texts.languageYouSpeak}
-            >
-              {LANGUAGES.map(({ code, name }) => (
-                <button
-                  type="button"
-                  aria-pressed={voice.language === code}
-                  onClick={() => dictation.setLanguage(code)}
-                >
-                  {name}
-                </button>
-              ))}
-            </span>
-          )}
           <button
             type="button"
             class="cancel"
@@ -205,7 +192,7 @@ export function ChatInput({
           placeholder={texts.placeholder}
           maxLength={MAX_MESSAGE_LENGTH}
           value={addSpoken(draft, voice.heard, MAX_MESSAGE_LENGTH)}
-          readOnly={voice.live}
+          readOnly={isSpeaking}
           onInput={({ currentTarget }) => setDraft(currentTarget.value)}
           onPaste={(event) => {
             const file = [...(event.clipboardData?.files ?? [])].find((f) =>
@@ -223,7 +210,7 @@ export function ChatInput({
               !event.isComposing
             ) {
               event.preventDefault();
-              send();
+              void send();
             }
           }}
         />
