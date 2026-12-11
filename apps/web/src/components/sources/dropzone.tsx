@@ -30,7 +30,7 @@ export function Dropzone({ onFiles }: { onFiles: (files: File[]) => void }) {
       <FileUp className="mb-1 size-6 text-slate-500" aria-hidden />
       <span className="font-medium">Drop files here, or click to choose</span>
       <span className="text-sm text-slate-600">
-        PDF, Word (.docx) or text (.txt)
+        PDF, Word (.docx), Excel (.xlsx), CSV or text (.txt)
       </span>
       <input
         type="file"

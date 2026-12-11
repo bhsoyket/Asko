@@ -100,6 +100,17 @@ describe('chat stream', () => {
     expect(promptText()).not.toContain('secret');
   });
 
+  it('finds a product by its exact code, however far its vector is', async () => {
+    const [other] = await db.insert(bots).values({}).returning();
+    await addChunk(DEFAULT_BOT_ID, 'SKU: SB-068 | Price: 3216', 80);
+    await addChunk(DEFAULT_BOT_ID, 'SKU: SB-0681 | Price: 1', 80);
+    await addChunk(DEFAULT_BOT_ID, 'SKU: SBx068 | Price: 2', 80);
+    await addChunk(other!.id, 'SKU: SB-068 | Price: 9', 80);
+    await chat({ message: 'sb-068-এর দাম কত?' });
+    expect(promptText()).toContain('Price: 3216');
+    expect(promptText()).not.toMatch(/Price: [129]\b/);
+  });
+
   it('searches with the rewritten question, but answers the original', async () => {
     ai.rewritten = 'সুতির পাঞ্জাবির দাম কত?';
     await chat({

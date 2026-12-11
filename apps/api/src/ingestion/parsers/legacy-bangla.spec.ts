@@ -72,6 +72,7 @@ describe('convertLegacyBanglaLines', () => {
     'Apnar order ti confirm kora hoyeche, dhonnobad.',
     'https://asko.example/shop?id=12&ref=fb',
     'আমাদের দোকান Dhaka শহরে',
+    'Nike Air',
     '',
   ])('leaves "%s" alone', (line) => {
     expect(convertLegacyBanglaLines(line)).toBe(line);

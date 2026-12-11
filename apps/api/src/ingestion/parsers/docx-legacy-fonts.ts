@@ -1,6 +1,14 @@
-import { DOMParser, type Element, XMLSerializer } from '@xmldom/xmldom';
+import { type Element, XMLSerializer } from '@xmldom/xmldom';
 import JSZip from 'jszip';
 import { convertLegacyBangla, isLegacyBanglaFont } from './legacy-bangla.js';
+import {
+  attribute,
+  child,
+  children,
+  closest,
+  descendants,
+  parseXml,
+} from './xml.js';
 
 const TEXT_PARTS = /^word\/(document|footnotes|endnotes)\.xml$/;
 
@@ -124,37 +132,4 @@ function fontOf(properties: Element | undefined): string | undefined {
     attribute(fonts, 'w:ascii') ??
     attribute(fonts, 'w:hAnsi')
   );
-}
-
-function parseXml(xml: string): Element {
-  const root = new DOMParser().parseFromString(xml, 'text/xml').documentElement;
-  if (!root) throw new Error('Empty XML part');
-  return root;
-}
-
-function descendants(element: Element, tag: string): Element[] {
-  return [...element.getElementsByTagName(tag)];
-}
-
-function children(element: Element): Element[] {
-  return [...element.childNodes].filter(
-    (node): node is Element => node.nodeType === 1,
-  );
-}
-
-function child(element: Element | undefined, tag: string): Element | undefined {
-  return element && children(element).find((c) => c.tagName === tag);
-}
-
-function closest(element: Element, tag: string): Element | undefined {
-  let current = element.parentElement;
-  while (current && current.tagName !== tag) current = current.parentElement;
-  return current ?? undefined;
-}
-
-function attribute(
-  element: Element | undefined,
-  name: string,
-): string | undefined {
-  return element?.getAttribute(name) || undefined;
 }

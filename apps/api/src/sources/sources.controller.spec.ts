@@ -101,6 +101,32 @@ describe('sources API', () => {
     expect(await chunks()).toEqual(['ফেরত নীতি']);
   });
 
+  it('saves one chunk for each CSV row, with its images', async () => {
+    await api()
+      .post(`${url}/files`)
+      .attach(
+        'file',
+        Buffer.from(
+          'Product,Price,Image\nPanjabi,1450,https://a.test/p.jpg\nSaree,2200,',
+        ),
+        'products.csv',
+      )
+      .expect(202);
+    expect(await listed()).toMatchObject([
+      { sourceType: 'csv', status: 'ready', chunkCount: 2 },
+    ]);
+    const rows = await db.select().from(knowledgeChunks);
+    expect(rows.map(({ content, images }) => ({ content, images }))).toEqual(
+      expect.arrayContaining([
+        {
+          content: 'Product: Panjabi | Price: 1450',
+          images: [{ url: 'https://a.test/p.jpg', caption: 'Panjabi' }],
+        },
+        { content: 'Product: Saree | Price: 2200', images: [] },
+      ]),
+    );
+  });
+
   it('accepts a long Bangla paste', async () => {
     await addText('দাম ৬০ টাকা। '.repeat(15_000));
     expect(await listed()).toMatchObject([{ status: 'ready' }]);

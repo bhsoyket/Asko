@@ -18,8 +18,8 @@ export async function detectSourceType(
   }
   if (data.length === 0) throw new IngestionError('The file is empty.');
 
-  if (type === 'text') decodeText(data);
-  else if ((await fileTypeFromBuffer(data))?.ext !== type) {
+  if (type === 'text' || type === 'csv') decodeText(data);
+  else if ((await fileTypeFromBuffer(data))?.ext !== extension.slice(1)) {
     throw new IngestionError(`The content is not a valid ${extension} file.`);
   }
   return type;

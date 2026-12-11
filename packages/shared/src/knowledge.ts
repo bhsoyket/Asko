@@ -15,6 +15,8 @@ export type SourceType = (typeof SOURCE_TYPES)[number];
 export const UPLOAD_TYPES: Readonly<Record<string, SourceType>> = {
   '.pdf': 'pdf',
   '.docx': 'docx',
+  '.xlsx': 'excel',
+  '.csv': 'csv',
   '.txt': 'text',
 };
 

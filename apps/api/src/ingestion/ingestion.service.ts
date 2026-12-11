@@ -15,7 +15,7 @@ import { DB } from '../db/db.module.js';
 import { knowledgeChunks, sources } from '../db/schema.js';
 import { StorageService } from '../storage/storage.service.js';
 import { IngestionError } from './ingestion-error.js';
-import { parseToChunks } from './parsers/index.js';
+import { type Chunk, parseToChunks } from './parsers/index.js';
 
 export interface IngestionJob {
   sourceId: string;
@@ -93,7 +93,10 @@ export class IngestionService
       const chunks = await parseToChunks(job.sourceType, data, (pages) =>
         this.ai.transcribePages(pages),
       );
-      const vectors = await this.ai.embedDocuments(chunks, job.fileName);
+      const vectors = await this.ai.embedDocuments(
+        chunks.map((chunk) => chunk.content),
+        job.fileName,
+      );
       const saved = await this.save(job, chunks, vectors);
       // Not saved means the source was deleted while it was being processed.
       const unused = saved ? job.previousStorageKey : job.storageKey;
@@ -107,7 +110,7 @@ export class IngestionService
   /** Swaps old chunks for new ones in one transaction, so a chat never sees a mix. */
   private save(
     job: IngestionJob,
-    chunks: string[],
+    chunks: Chunk[],
     vectors: number[][],
   ): Promise<boolean> {
     return this.db.transaction(async (tx) => {
@@ -133,10 +136,11 @@ export class IngestionService
             eq(knowledgeChunks.botId, job.botId),
           ),
         );
-      const rows = chunks.map((content, i) => ({
+      const rows = chunks.map(({ content, images }, i) => ({
         botId: job.botId,
         sourceId: job.sourceId,
         content,
+        images,
         embedding: vectors[i]!,
         embeddingModel: this.env.GEMINI_EMBEDDING_MODEL,
       }));
