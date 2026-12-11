@@ -29,6 +29,8 @@ export const users = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     email: varchar('email', { length: 254 }).notNull().unique(),
     passwordHash: text('password_hash').notNull(),
+    /** Empty until the link in the email was used. */
+    emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [check('users_email_check', sql`${t.email} = lower(${t.email})`)],
@@ -46,6 +48,29 @@ export const sessions = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('sessions_user_id_idx').on(t.userId)],
+);
+
+/** A link that was sent by email. It is deleted when it is used. */
+export const emailTokens = pgTable(
+  'email_tokens',
+  {
+    /** SHA-256 of the token in the link. The token itself is not stored. */
+    tokenHash: text('token_hash').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    purpose: varchar('purpose', { length: 20 })
+      .$type<'verify' | 'reset'>()
+      .notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index('email_tokens_user_id_idx').on(t.userId),
+    check(
+      'email_tokens_purpose_check',
+      sql`${t.purpose} in ('verify', 'reset')`,
+    ),
+  ],
 );
 
 /** One row for each month in which an account used something. */

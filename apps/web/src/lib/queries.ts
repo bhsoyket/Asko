@@ -1,4 +1,11 @@
-import type { Bot, BotSummary, CreateBot, Login, User } from '@asko/shared';
+import type {
+  Bot,
+  BotSummary,
+  CreateBot,
+  Login,
+  ResetPassword,
+  User,
+} from '@asko/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext } from 'react';
 import { api } from './api';
@@ -21,7 +28,9 @@ export function useSession() {
   return useQuery({
     queryKey: sessionKey,
     queryFn: () => api.session(),
-    staleTime: 60_000,
+    // The email can be confirmed in another tab, or on a phone.
+    staleTime: (query) =>
+      query.state.data?.emailVerified === false ? 0 : 60_000,
   });
 }
 
@@ -31,6 +40,22 @@ export function useEnter(mode: 'login' | 'signup') {
     mutationFn: (account: Login) =>
       mode === 'login' ? api.logIn(account) : api.signUp(account),
     onSuccess: (user: User) => startFresh(client, user),
+  });
+}
+
+export function useResetPassword() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ResetPassword) => api.resetPassword(body),
+    onSuccess: (user) => startFresh(client, user),
+  });
+}
+
+export function useVerifyEmail() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (token: string) => api.verifyEmail(token),
+    onSuccess: () => client.invalidateQueries({ queryKey: sessionKey }),
   });
 }
 

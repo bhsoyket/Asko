@@ -9,6 +9,7 @@ import {
   type CreateUrlSource,
   healthResponseSchema,
   type Login,
+  type ResetPassword,
   sessionSchema,
   type SignUp,
   type Source,
@@ -84,7 +85,10 @@ function form(method: string, file: File): RequestInit {
   return { method, body };
 }
 
-async function enter(path: 'login' | 'signup', body: Login): Promise<User> {
+async function enter(
+  path: 'login' | 'signup' | 'reset-password',
+  body: Login | ResetPassword,
+): Promise<User> {
   const res = await request(`/auth/${path}`, json('POST', body));
   const { user } = sessionSchema.parse(await res.json());
   if (!user) throw new ApiError('Something went wrong. Please try again.');
@@ -104,6 +108,16 @@ export const api = {
   },
   signUp: (body: SignUp) => enter('signup', body),
   logIn: (body: Login) => enter('login', body),
+  async verifyEmail(token: string): Promise<void> {
+    await request('/auth/verify-email', json('POST', { token }));
+  },
+  async resendVerification(): Promise<void> {
+    await request('/auth/resend-verification', { method: 'POST' });
+  },
+  async forgotPassword(email: string): Promise<void> {
+    await request('/auth/forgot-password', json('POST', { email }));
+  },
+  resetPassword: (body: ResetPassword) => enter('reset-password', body),
   async logOut(): Promise<void> {
     await request('/auth/logout', { method: 'POST' });
   },

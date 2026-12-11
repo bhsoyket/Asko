@@ -12,49 +12,62 @@ const databaseEnvSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
 });
 
-const envSchema = databaseEnvSchema.extend({
-  GEMINI_API_KEY: z.string().trim().min(1),
-  GEMINI_CHAT_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
-  GEMINI_EMBEDDING_MODEL: z.string().min(1).default('gemini-embedding-2'),
-  UPLOAD_DIR: z
-    .string()
-    .default('./uploads')
-    .transform((dir) => resolve(APP_ROOT, dir)),
-  /** The built widget, which customers' sites load from this API. */
-  WIDGET_FILE: z
-    .string()
-    .default('../widget/dist/asko-widget.js')
-    .transform((file) => resolve(APP_ROOT, file)),
-  /**
-   * Hosts that the website reader may open although they are not on the public
-   * internet. Only for trying it on localhost: leave it empty on a real server.
-   */
-  CRAWL_ALLOWED_HOSTS: z
-    .string()
-    .default('')
-    .transform((hosts) =>
-      hosts
-        .split(',')
-        .map((host) => host.trim().toLowerCase())
-        .filter(Boolean),
-    ),
-  MAX_UPLOAD_MB: z.coerce.number().positive().default(20),
-  /** For one account, with all its bots together. */
-  MONTHLY_MESSAGES: z.coerce.number().int().positive().default(2_000),
-  /** Pieces of knowledge. A product is about one, a page of text a few. */
-  MONTHLY_CHUNKS: z.coerce.number().int().positive().default(10_000),
-  MAX_BOTS: z.coerce.number().int().positive().default(20),
-  /**
-   * How many proxies stand in front of the API. Too low, and every visitor seems to
-   * have the proxy's address and shares one limit. Too high, and a visitor can invent
-   * an address.
-   */
-  TRUST_PROXY_HOPS: z.coerce.number().int().nonnegative().default(0),
-  API_PORT: z.coerce.number().int().positive().default(4000),
-  /** Where visitors' browsers reach this API. Image links start with it. */
-  API_PUBLIC_URL: z.url().default('http://localhost:4000'),
-  WEB_ORIGIN: z.url().default('http://localhost:3000'),
-});
+const envSchema = databaseEnvSchema
+  .extend({
+    GEMINI_API_KEY: z.string().trim().min(1),
+    GEMINI_CHAT_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
+    GEMINI_EMBEDDING_MODEL: z.string().min(1).default('gemini-embedding-2'),
+    UPLOAD_DIR: z
+      .string()
+      .default('./uploads')
+      .transform((dir) => resolve(APP_ROOT, dir)),
+    /** The built widget, which customers' sites load from this API. */
+    WIDGET_FILE: z
+      .string()
+      .default('../widget/dist/asko-widget.js')
+      .transform((file) => resolve(APP_ROOT, file)),
+    /**
+     * Hosts that the website reader may open although they are not on the public
+     * internet. Only for trying it on localhost: leave it empty on a real server.
+     */
+    CRAWL_ALLOWED_HOSTS: z
+      .string()
+      .default('')
+      .transform((hosts) =>
+        hosts
+          .split(',')
+          .map((host) => host.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    MAX_UPLOAD_MB: z.coerce.number().positive().default(20),
+    /** For one account, with all its bots together. */
+    MONTHLY_MESSAGES: z.coerce.number().int().positive().default(2_000),
+    /** Pieces of knowledge. A product is about one, a page of text a few. */
+    MONTHLY_CHUNKS: z.coerce.number().int().positive().default(10_000),
+    MAX_BOTS: z.coerce.number().int().positive().default(20),
+    /**
+     * How many proxies stand in front of the API. Too low, and every visitor seems to
+     * have the proxy's address and shares one limit. Too high, and a visitor can invent
+     * an address.
+     */
+    TRUST_PROXY_HOPS: z.coerce.number().int().nonnegative().default(0),
+    API_PORT: z.coerce.number().int().positive().default(4000),
+    /** Where visitors' browsers reach this API. Image links start with it. */
+    API_PUBLIC_URL: z.url().default('http://localhost:4000'),
+    WEB_ORIGIN: z.url().default('http://localhost:3000'),
+    /** Without it, emails are written to the log instead of being sent. */
+    RESEND_API_KEY: z.string().trim().default(''),
+    /** Resend sends only from a domain that was verified there. */
+    MAIL_FROM: z.string().trim().min(1).default('Asko <onboarding@resend.dev>'),
+  })
+  // The log would hold links that open accounts, and nobody would get their email.
+  .refine(
+    (env) => env.RESEND_API_KEY || !env.API_PUBLIC_URL.startsWith('https:'),
+    {
+      message: 'Needed on a real server, to send emails.',
+      path: ['RESEND_API_KEY'],
+    },
+  );
 
 export type Env = z.infer<typeof envSchema>;
 

@@ -26,6 +26,7 @@ import {
   type IngestionJob,
   IngestionService,
 } from '../ingestion/ingestion.service.js';
+import { UsageService } from '../usage/usage.service.js';
 import { StorageService } from '../storage/storage.service.js';
 
 export interface UploadedFile {
@@ -49,6 +50,7 @@ export class SourcesService {
     private readonly bots: BotsService,
     private readonly ingestion: IngestionService,
     private readonly storage: StorageService,
+    private readonly usage: UsageService,
   ) {}
 
   async list(botId: string): Promise<Source[]> {
@@ -72,6 +74,7 @@ export class SourcesService {
   /** Storage keeps the address, so the website can be read again later. */
   async createFromUrl(botId: string, body: CreateUrlSource): Promise<Source> {
     await this.bots.get(botId);
+    await this.usage.assertLeft(botId, 'chunks');
     const storageKey = `${botId}/${randomUUID()}`;
     await this.storage.put(storageKey, Buffer.from(JSON.stringify(body)));
     return this.insert(botId, {
@@ -84,6 +87,7 @@ export class SourcesService {
 
   async create(botId: string, file: UploadedFile): Promise<Source> {
     await this.bots.get(botId);
+    await this.usage.assertLeft(botId, 'chunks');
     return this.insert(botId, await this.store(botId, file));
   }
 
@@ -103,6 +107,7 @@ export class SourcesService {
     file: UploadedFile,
   ): Promise<Source> {
     await this.find(botId, sourceId);
+    await this.usage.assertLeft(botId, 'chunks');
     const stored = await this.store(botId, file);
     const row = await this.startUpdate(botId, sourceId);
     if (!row) {
@@ -124,6 +129,7 @@ export class SourcesService {
     if (sourceType !== 'url') {
       throw new BadRequestException('Only a website can be read again.');
     }
+    await this.usage.assertLeft(botId, 'chunks');
     const row = await this.startUpdate(botId, sourceId);
     if (!row) throw stillProcessing();
     const { fileName, storageKey, fileUrl } = row;

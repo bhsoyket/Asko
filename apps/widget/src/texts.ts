@@ -75,7 +75,7 @@ export function refusal(texts: Texts, cause: unknown): string | undefined {
   if (!(cause instanceof HttpError)) return undefined;
   if (cause.status === 429) return texts.tooMany;
   if (cause.status === 503) return texts.busy;
-  // The shop has used up its messages for this month.
-  if (cause.status === 402) return texts.closed;
+  // The shop has used up its messages, or has not confirmed its email yet.
+  if (cause.status === 402 || cause.status === 403) return texts.closed;
   return undefined;
 }

@@ -27,6 +27,12 @@ describe('parseEnv', () => {
     );
   });
 
+  it('needs a way to send emails on a real server', () => {
+    const server = { ...required, API_PUBLIC_URL: 'https://api.test' };
+    expect(() => parseEnv(server)).toThrow(/RESEND_API_KEY/);
+    expect(() => parseEnv({ ...server, RESEND_API_KEY: 're_1' })).not.toThrow();
+  });
+
   it('requires a database', () => {
     expect(() => parseEnv({})).toThrow(/DATABASE_URL/);
   });

@@ -116,10 +116,13 @@ describe('monthly quota', () => {
       expect(await addText(title)).toMatchObject({ status: 'ready' });
     }
     const embed = vi.spyOn(ai, 'embedDocuments');
-    expect(await addText('d')).toMatchObject({
-      status: 'failed',
-      errorMessage: expect.stringContaining('You can add more from 1'),
-    });
+    const url = `/api/bots/${DEFAULT_BOT_ID}/sources`;
+    const res = await owner
+      .post(`${url}/text`)
+      .send({ title: 'd', text: 'd' })
+      .expect(402);
+    expect(res.body.message).toContain('You can add more from 1');
+    expect((await owner.get(url)).body).toHaveLength(3);
     expect(embed).not.toHaveBeenCalled();
     expect(await used()).toEqual([0, 3]);
   });

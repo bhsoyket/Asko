@@ -16,7 +16,7 @@ import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { knowledgeChunks, sources } from '../db/schema.js';
 import { StorageService } from '../storage/storage.service.js';
-import { QuotaUsedUpError, UsageService } from '../usage/usage.service.js';
+import { UsageRefusedError, UsageService } from '../usage/usage.service.js';
 import { IngestionError } from './ingestion-error.js';
 import { type Chunk, parseToChunks } from './parsers/index.js';
 
@@ -219,7 +219,7 @@ export class IngestionService
 }
 
 function userMessage(error: unknown): string {
-  if (error instanceof IngestionError || error instanceof QuotaUsedUpError) {
+  if (error instanceof IngestionError || error instanceof UsageRefusedError) {
     return error.message;
   }
   if (error instanceof QuotaExhaustedError) {

@@ -18,4 +18,6 @@ export const testEnv: Env = {
   API_PORT: 4000,
   API_PUBLIC_URL: 'http://api.test',
   WEB_ORIGIN: 'http://web.test',
+  RESEND_API_KEY: '',
+  MAIL_FROM: 'Asko <asko@test>',
 };

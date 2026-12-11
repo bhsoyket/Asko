@@ -1,4 +1,4 @@
-// Run with `pnpm user:password you@example.com`. There is no reset by email yet.
+// Run with `pnpm user:password you@example.com`. For when the reset by email does not work.
 import { createInterface } from 'node:readline/promises';
 import { loginSchema, newPasswordSchema } from '@asko/shared';
 import { loadDatabaseUrl } from '../config/env.js';

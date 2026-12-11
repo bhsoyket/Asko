@@ -30,7 +30,27 @@ export const signUpSchema = z.strictObject({
 });
 export type SignUp = z.infer<typeof signUpSchema>;
 
-export const userSchema = z.object({ id: z.uuid(), email: z.string() });
+/** The secret part of a link in an email. */
+const emailTokenSchema = z.string().regex(/^[\w-]{43}$/);
+
+export const verifyEmailSchema = z.strictObject({ token: emailTokenSchema });
+export type VerifyEmail = z.infer<typeof verifyEmailSchema>;
+
+export const forgotPasswordSchema = z.strictObject({ email: emailSchema });
+export type ForgotPassword = z.infer<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z.strictObject({
+  token: emailTokenSchema,
+  password: newPasswordSchema,
+});
+export type ResetPassword = z.infer<typeof resetPasswordSchema>;
+
+export const userSchema = z.object({
+  id: z.uuid(),
+  email: z.string(),
+  /** Until then the bots neither answer nor read sources. */
+  emailVerified: z.boolean(),
+});
 export type User = z.infer<typeof userSchema>;
 
 /** `user` is null when nobody is logged in. */
