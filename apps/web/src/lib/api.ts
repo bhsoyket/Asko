@@ -5,28 +5,47 @@ import {
   type CreateTextSource,
   type CreateUrlSource,
   healthResponseSchema,
+  type Login,
+  sessionSchema,
+  type SignUp,
   type Source,
   sourceSchema,
   type TranscribeRequest,
   transcribeResponseSchema,
   type UpdateBot,
+  type User,
 } from '@asko/shared';
 import { API_URL } from './config';
 
 /** The message is written by the API for the user, so it can be shown as it is. */
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    /** Missing when the server could not be reached. */
+    readonly status?: number,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+  }
+}
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/api${path}`, init);
+    // The login is a cookie, and the API runs on another port or subdomain.
+    res = await fetch(`${API_URL}/api${path}`, {
+      credentials: 'include',
+      ...init,
+    });
   } catch (cause) {
     if (init?.signal?.aborted) throw cause;
-    throw new ApiError('The server cannot be reached. Is it running?', {
-      cause,
-    });
+    throw new ApiError(
+      'The server cannot be reached. Is it running?',
+      undefined,
+      { cause },
+    );
   }
-  if (!res.ok) throw new ApiError(await errorMessage(res));
+  if (!res.ok) throw new ApiError(await errorMessage(res), res.status);
   return res;
 }
 
@@ -59,12 +78,31 @@ function form(method: string, file: File): RequestInit {
   return { method, body };
 }
 
+async function enter(path: 'login' | 'signup', body: Login): Promise<User> {
+  const res = await request(`/auth/${path}`, json('POST', body));
+  const { user } = sessionSchema.parse(await res.json());
+  if (!user) throw new ApiError('Something went wrong. Please try again.');
+  return user;
+}
+
+/** For the calls that the widget makes too. They are open to every website. */
+const asVisitor = { credentials: 'omit' } as const;
+
 export const api = {
   async health(): Promise<void> {
     healthResponseSchema.parse(await (await request('/health')).json());
   },
-  async getBot(botId: string): Promise<Bot> {
-    return botSchema.parse(await (await request(`/bots/${botId}`)).json());
+  async session(): Promise<User | null> {
+    const res = await request('/auth/session');
+    return sessionSchema.parse(await res.json()).user;
+  },
+  signUp: (body: SignUp) => enter('signup', body),
+  logIn: (body: Login) => enter('login', body),
+  async logOut(): Promise<void> {
+    await request('/auth/logout', { method: 'POST' });
+  },
+  async listBots(): Promise<Bot[]> {
+    return botSchema.array().parse(await (await request('/bots')).json());
   },
   async updateBot(botId: string, changes: UpdateBot): Promise<Bot> {
     const res = await request(`/bots/${botId}`, json('PATCH', changes));
@@ -98,7 +136,11 @@ export const api = {
     body: TranscribeRequest,
     signal: AbortSignal,
   ): Promise<string> {
-    const res = await request('/transcribe', { ...json('POST', body), signal });
+    const res = await request('/transcribe', {
+      ...json('POST', body),
+      ...asVisitor,
+      signal,
+    });
     return transcribeResponseSchema.parse(await res.json()).text;
   },
   async chat(
@@ -107,6 +149,7 @@ export const api = {
   ): Promise<ReadableStream<Uint8Array>> {
     const res = await request('/chat-stream', {
       ...json('POST', body),
+      ...asVisitor,
       signal,
     });
     if (!res.body) throw new ApiError('The answer could not be read.');

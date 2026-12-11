@@ -6,25 +6,33 @@ import {
   updateBotSchema,
 } from '@asko/shared';
 import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
+import { Public } from '../auth/auth.guard.js';
+import { CurrentUserId } from '../auth/current-user.js';
 import { BotsService } from './bots.service.js';
 
-@Controller('bots/:botId')
+@Controller('bots')
 export class BotsController {
   constructor(private readonly service: BotsService) {}
 
   @Get()
+  list(@CurrentUserId() userId: string): Promise<Bot[]> {
+    return this.service.list(userId);
+  }
+
+  @Get(':botId')
   get(@Param('botId', { schema: botIdSchema }) botId: string): Promise<Bot> {
     return this.service.get(botId);
   }
 
-  @Get('public')
+  @Public()
+  @Get(':botId/public')
   getPublic(
     @Param('botId', { schema: botIdSchema }) botId: string,
   ): Promise<PublicBot> {
     return this.service.getPublic(botId);
   }
 
-  @Patch()
+  @Patch(':botId')
   update(
     @Param('botId', { schema: botIdSchema }) botId: string,
     @Body({ schema: updateBotSchema }) changes: UpdateBot,

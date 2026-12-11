@@ -3,7 +3,7 @@
 import { createUrlSourceSchema, MAX_CRAWL_PAGES } from '@asko/shared';
 import { useState } from 'react';
 import { api } from '@/lib/api';
-import { BOT_ID, useSourceMutation } from '@/lib/queries';
+import { useSourceMutation } from '@/lib/queries';
 import { Alert } from '../ui/alert';
 import { Button } from '../ui/button';
 import { Dialog } from '../ui/dialog';
@@ -12,8 +12,9 @@ import { Field } from '../ui/field';
 export function AddWebsiteDialog({ onClose }: { onClose: () => void }) {
   const [url, setUrl] = useState('');
   const [wholeSite, setWholeSite] = useState(true);
-  const add = useSourceMutation((body: { url: string; wholeSite: boolean }) =>
-    api.addUrl(BOT_ID, body),
+  const add = useSourceMutation(
+    (botId, body: { url: string; wholeSite: boolean }) =>
+      api.addUrl(botId, body),
   );
   const valid = createUrlSourceSchema.safeParse({ url, wholeSite }).success;
 

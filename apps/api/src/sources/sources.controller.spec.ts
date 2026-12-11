@@ -4,7 +4,6 @@ import { DEFAULT_BOT_ID, type Source, sourceSchema } from '@asko/shared';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
-import request from 'supertest';
 import {
   afterEach,
   beforeEach,
@@ -15,6 +14,7 @@ import {
   vi,
 } from 'vitest';
 import { createTestApp } from '../../test/create-test-app.js';
+import { clearDatabase, logIn } from '../../test/log-in.js';
 import { FakeAi } from '../../test/fake-ai.js';
 import { testEnv } from '../../test/test-env.js';
 import { CrawlerService } from '../crawler/crawler.service.js';
@@ -38,21 +38,23 @@ describe('sources API', () => {
   let app: NestExpressApplication;
   let db: Db;
   let ai: FakeAi;
+  let owner: Awaited<ReturnType<typeof logIn>>;
 
   beforeEach(async () => {
     const setup = createDb(testEnv.DATABASE_URL);
-    await setup.delete(bots);
+    await clearDatabase(setup);
     await seedDefaultBot(setup);
     await setup.close();
     rmSync(testEnv.UPLOAD_DIR, { recursive: true, force: true });
     ai = new FakeAi();
     app = await createTestApp({ ai });
     db = app.get<Db>(DB);
+    owner = await logIn(app);
   });
 
   afterEach(() => app.close());
 
-  const api = () => request(app.getHttpServer());
+  const api = () => owner;
   const idle = () => app.get(IngestionService).whenIdle();
   const chunks = async () =>
     (await db.select().from(knowledgeChunks)).map((c) => c.content);
@@ -308,7 +310,12 @@ describe('sources API', () => {
 
   it("never touches another bot's source", async () => {
     const id = await addText('Panjabi 1450');
-    const [other] = await db.insert(bots).values({}).returning();
+    // Both bots belong to the same owner, so only the source can be refused.
+    const [mine] = await db.select().from(bots);
+    const [other] = await db
+      .insert(bots)
+      .values({ ownerId: mine!.ownerId })
+      .returning();
     const otherUrl = `/api/bots/${other!.id}/sources`;
     expect((await api().get(otherUrl)).body).toEqual([]);
     await api().delete(`${otherUrl}/${id}`).expect(404);

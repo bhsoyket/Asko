@@ -13,6 +13,7 @@
     "build:widget": "pnpm --filter @asko/widget build",
     "db:generate": "pnpm build:shared && pnpm --filter @asko/api db:generate",
     "db:migrate": "pnpm build:shared && pnpm --filter @asko/api db:migrate",
+    "user:password": "pnpm build:shared && pnpm --filter @asko/api user:password",
     "typecheck": "pnpm build:shared && pnpm -r typecheck",
     "lint": "oxlint --type-aware --deny-warnings && prettier --check .",
     "format": "prettier --write .",

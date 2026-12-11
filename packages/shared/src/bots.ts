@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Phase 1 has a single bot, created by the database seed. */
+/** Created by the database seed. The first account gets it. */
 export const DEFAULT_BOT_ID = '00000000-0000-4000-8000-000000000001';
 
 export const botIdSchema = z.uuid();

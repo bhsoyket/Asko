@@ -1,3 +1,4 @@
+export * from './auth.js';
 export * from './bots.js';
 export * from './chat.js';
 export * from './browser.js';

@@ -1,10 +1,5 @@
-import { Workspace } from '@/components/workspace';
-import { Providers } from './providers';
+import { Dashboard } from '@/components/dashboard';
 
 export default function Home() {
-  return (
-    <Providers>
-      <Workspace />
-    </Providers>
-  );
+  return <Dashboard />;
 }

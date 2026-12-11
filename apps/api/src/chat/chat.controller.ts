@@ -13,6 +13,7 @@ import {
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { Public } from '../auth/auth.guard.js';
 import { BotsService } from '../bots/bots.service.js';
 import { normalizeImage } from '../images/normalize-image.js';
 import { IngestionError } from '../ingestion/ingestion-error.js';
@@ -20,6 +21,7 @@ import { ChatService } from './chat.service.js';
 
 const MAX_IMAGE_SIZE = 1024;
 
+@Public()
 @Controller('chat-stream')
 export class ChatController {
   constructor(

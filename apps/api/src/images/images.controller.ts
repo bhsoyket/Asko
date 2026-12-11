@@ -8,6 +8,7 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { Public } from '../auth/auth.guard.js';
 import { StorageService } from '../storage/storage.service.js';
 import { imageStorageKey } from './image-url.js';
 import { IMAGE_MIME_TYPE } from './normalize-image.js';
@@ -15,6 +16,7 @@ import { IMAGE_MIME_TYPE } from './normalize-image.js';
 const imageIdSchema = z.uuid();
 
 /** Public: answers on customers' sites show these images. */
+@Public()
 @Controller('images')
 export class ImagesController {
   constructor(private readonly storage: StorageService) {}

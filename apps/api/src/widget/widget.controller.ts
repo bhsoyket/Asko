@@ -6,6 +6,7 @@ import {
   Inject,
   NotFoundException,
 } from '@nestjs/common';
+import { Public } from '../auth/auth.guard.js';
 import { ENV, type Env } from '../config/env.js';
 
 export const WIDGET_PATH = 'asko-widget.js';
@@ -14,6 +15,7 @@ export const WIDGET_PATH = 'asko-widget.js';
  * Serves the widget from the same address as the API, because the widget takes
  * the API's address from its own script tag.
  */
+@Public()
 @Controller()
 export class WidgetController {
   constructor(@Inject(ENV) private readonly env: Env) {}

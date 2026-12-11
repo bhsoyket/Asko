@@ -3,13 +3,14 @@
 import { Check, Copy } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { API_URL } from '@/lib/config';
-import { BOT_ID } from '@/lib/queries';
+import { useCurrentBot } from '@/lib/queries';
 import { Button } from './ui/button';
 
-const code = `<script src="${API_URL}/asko-widget.js" data-bot-id="${BOT_ID}" async></script>`;
 const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)\b/.test(API_URL);
 
 export function EmbedCode() {
+  const { id } = useCurrentBot();
+  const code = `<script src="${API_URL}/asko-widget.js" data-bot-id="${id}" async></script>`;
   const [copied, setCopied] = useState(false);
   const block = useRef<HTMLElement>(null);
 

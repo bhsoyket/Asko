@@ -3,7 +3,7 @@
 import { createTextSourceSchema } from '@asko/shared';
 import { useState } from 'react';
 import { api } from '@/lib/api';
-import { BOT_ID, useSourceMutation } from '@/lib/queries';
+import { useSourceMutation } from '@/lib/queries';
 import { Alert } from '../ui/alert';
 import { Button } from '../ui/button';
 import { Dialog } from '../ui/dialog';
@@ -14,8 +14,8 @@ const limits = { title: 200, text: 200_000 };
 export function PasteTextDialog({ onClose }: { onClose: () => void }) {
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
-  const add = useSourceMutation((body: { title: string; text: string }) =>
-    api.addText(BOT_ID, body),
+  const add = useSourceMutation(
+    (botId, body: { title: string; text: string }) => api.addText(botId, body),
   );
   const valid = createTextSourceSchema.safeParse({ title, text }).success;
 

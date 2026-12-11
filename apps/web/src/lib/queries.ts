@@ -1,41 +1,92 @@
-import { DEFAULT_BOT_ID } from '@asko/shared';
+import type { Bot, Login, User } from '@asko/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createContext, useContext } from 'react';
 import { api } from './api';
 
-/** Phase 1 has one bot. A bot switcher would replace this constant. */
-export const BOT_ID = DEFAULT_BOT_ID;
+export const sessionKey = ['session'];
+const botsKey = ['bots'];
+const sourcesKey = (botId: string) => ['sources', botId];
 
-const botKey = ['bot', BOT_ID];
-const sourcesKey = ['sources', BOT_ID];
+/** The bot that the dashboard shows. A bot switcher would change it. */
+export const CurrentBot = createContext<Bot | undefined>(undefined);
 
-export function useBot() {
-  return useQuery({ queryKey: botKey, queryFn: () => api.getBot(BOT_ID) });
+export function useCurrentBot(): Bot {
+  const bot = useContext(CurrentBot);
+  if (!bot) throw new Error('useCurrentBot needs <CurrentBot>');
+  return bot;
+}
+
+/** `null` means that nobody is logged in. */
+export function useSession() {
+  return useQuery({
+    queryKey: sessionKey,
+    queryFn: () => api.session(),
+    staleTime: 60_000,
+  });
+}
+
+export function useEnter(mode: 'login' | 'signup') {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (account: Login) =>
+      mode === 'login' ? api.logIn(account) : api.signUp(account),
+    onSuccess: (user: User) => startFresh(client, user),
+  });
+}
+
+export function useLogOut() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.logOut(),
+    onSuccess: () => startFresh(client, null),
+  });
+}
+
+/** Nothing of one user may stay on the screen for the next one. */
+function startFresh(
+  client: ReturnType<typeof useQueryClient>,
+  user: User | null,
+) {
+  client.removeQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] });
+  client.setQueryData(sessionKey, user);
+}
+
+export function useBots() {
+  return useQuery({ queryKey: botsKey, queryFn: () => api.listBots() });
 }
 
 export function useUpdateBot() {
   const client = useQueryClient();
+  const { id } = useCurrentBot();
   return useMutation({
     mutationFn: (changes: Parameters<typeof api.updateBot>[1]) =>
-      api.updateBot(BOT_ID, changes),
-    onSuccess: (bot) => client.setQueryData(botKey, bot),
+      api.updateBot(id, changes),
+    onSuccess: (bot) =>
+      client.setQueryData<Bot[]>(botsKey, (bots) =>
+        bots?.map((b) => (b.id === bot.id ? bot : b)),
+      ),
   });
 }
 
 export function useSources() {
+  const { id } = useCurrentBot();
   return useQuery({
-    queryKey: sourcesKey,
-    queryFn: () => api.listSources(BOT_ID),
+    queryKey: sourcesKey(id),
+    queryFn: () => api.listSources(id),
     refetchInterval: (query) =>
       query.state.data?.some((s) => s.status === 'processing') ? 2_000 : false,
   });
 }
 
 /** Runs a change to the sources, then reloads the list whether it worked or not. */
-export function useSourceMutation<T>(change: (input: T) => Promise<void>) {
+export function useSourceMutation<T>(
+  change: (botId: string, input: T) => Promise<void>,
+) {
   const client = useQueryClient();
+  const { id } = useCurrentBot();
   return useMutation({
-    mutationFn: change,
-    onSettled: () => client.invalidateQueries({ queryKey: sourcesKey }),
+    mutationFn: (input: T) => change(id, input),
+    onSettled: () => client.invalidateQueries({ queryKey: sourcesKey(id) }),
   });
 }
 

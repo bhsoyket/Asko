@@ -18,6 +18,7 @@ import { fileTypeFromBuffer } from 'file-type';
 import type { z } from 'zod';
 import { AiService } from '../ai/ai.service.js';
 import { RateLimitError } from '../ai/retry.js';
+import { Public } from '../auth/auth.guard.js';
 import { BotsService } from '../bots/bots.service.js';
 
 /** What browsers record, with the names that Gemini knows them by. */
@@ -31,6 +32,7 @@ const AUDIO_TYPES: Readonly<Record<string, string>> = {
 };
 
 /** Turns speech into text for the message box. The recording is not stored. */
+@Public()
 @Controller('transcribe')
 export class TranscribeController {
   constructor(

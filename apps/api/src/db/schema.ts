@@ -22,23 +22,53 @@ export const EMBEDDING_DIMENSIONS = 768;
 const createdAt = () =>
   timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 
-export const bots = pgTable('bots', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  ownerId: uuid('owner_id'),
-  name: varchar('name', { length: 100 }).notNull().default('Asko Assistant'),
-  systemPrompt: text('system_prompt')
-    .notNull()
-    .default(
-      'তুমি একজন সহায়ক কাস্টমার সাপোর্ট অ্যাসিস্ট্যান্ট। দেওয়া তথ্যের বাইরে কোনো উত্তর দেবে না। কনটেক্সটে Image URL থাকলে Markdown ফরম্যাটে দেখাবে।',
-    ),
-  themeColor: varchar('theme_color', { length: 20 })
-    .notNull()
-    .default('#2563EB'),
-  welcomeMessage: text('welcome_message')
-    .notNull()
-    .default('হ্যালো! আমি Asko। কীভাবে আপনাকে সাহায্য করতে পারি?'),
-  createdAt: createdAt(),
-});
+export const users = pgTable(
+  'users',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    email: varchar('email', { length: 254 }).notNull().unique(),
+    passwordHash: text('password_hash').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [check('users_email_check', sql`${t.email} = lower(${t.email})`)],
+);
+
+export const sessions = pgTable(
+  'sessions',
+  {
+    /** SHA-256 of the token in the cookie. The token itself is not stored. */
+    tokenHash: text('token_hash').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('sessions_user_id_idx').on(t.userId)],
+);
+
+export const bots = pgTable(
+  'bots',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Empty only for the default bot, until the first account gets it. */
+    ownerId: uuid('owner_id').references(() => users.id),
+    name: varchar('name', { length: 100 }).notNull().default('Asko Assistant'),
+    systemPrompt: text('system_prompt')
+      .notNull()
+      .default(
+        'তুমি একজন সহায়ক কাস্টমার সাপোর্ট অ্যাসিস্ট্যান্ট। দেওয়া তথ্যের বাইরে কোনো উত্তর দেবে না। কনটেক্সটে Image URL থাকলে Markdown ফরম্যাটে দেখাবে।',
+      ),
+    themeColor: varchar('theme_color', { length: 20 })
+      .notNull()
+      .default('#2563EB'),
+    welcomeMessage: text('welcome_message')
+      .notNull()
+      .default('হ্যালো! আমি Asko। কীভাবে আপনাকে সাহায্য করতে পারি?'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('bots_owner_id_idx').on(t.ownerId)],
+);
 
 export const sources = pgTable(
   'sources',

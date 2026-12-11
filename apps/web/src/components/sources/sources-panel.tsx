@@ -4,7 +4,7 @@ import type { Source } from '@asko/shared';
 import { ClipboardType, Globe } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '@/lib/api';
-import { BOT_ID, useSourceMutation, useSources } from '@/lib/queries';
+import { useSourceMutation, useSources } from '@/lib/queries';
 import { Alert } from '../ui/alert';
 import { Button } from '../ui/button';
 import { Dialog } from '../ui/dialog';
@@ -31,16 +31,16 @@ export function SourcesPanel() {
   const [duplicates, setDuplicates] = useState<Required<Upload>[]>([]);
   const [errors, setErrors] = useState<{ id: string; text: string }[]>([]);
 
-  const upload = useSourceMutation(({ file, replace }: Upload) =>
+  const upload = useSourceMutation((botId, { file, replace }: Upload) =>
     replace
-      ? api.replaceFile(BOT_ID, replace.id, file)
-      : api.uploadFile(BOT_ID, file),
+      ? api.replaceFile(botId, replace.id, file)
+      : api.uploadFile(botId, file),
   );
-  const refresh = useSourceMutation((source: Source) =>
-    api.refreshSource(BOT_ID, source.id),
+  const refresh = useSourceMutation((botId, source: Source) =>
+    api.refreshSource(botId, source.id),
   );
-  const remove = useSourceMutation((source: Source) =>
-    api.deleteSource(BOT_ID, source.id),
+  const remove = useSourceMutation((botId, source: Source) =>
+    api.deleteSource(botId, source.id),
   );
 
   const showError = (name: string, error: unknown) => {

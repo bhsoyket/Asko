@@ -1,6 +1,6 @@
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { Request } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import { ENV, type Env } from './config/env.js';
 import { WIDGET_PATH } from './widget/widget.controller.js';
 
@@ -12,9 +12,14 @@ const PUBLIC_PATHS = [
   /^\/api\/images\//,
 ];
 
+function isPublic(req: Request): boolean {
+  return PUBLIC_PATHS.some((path) => path.test(req.path));
+}
+
 /** Shared by main.ts and the HTTP tests so both run the same setup. */
 export function configureApp(app: NestExpressApplication): void {
   const env = app.get<Env>(ENV);
+  const webOrigin = new URL(env.WEB_ORIGIN).origin;
   app.setGlobalPrefix('api', { exclude: [WIDGET_PATH] });
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   app.enableCors(
@@ -22,13 +27,27 @@ export function configureApp(app: NestExpressApplication): void {
       req: Request,
       done: (
         error: Error | null,
-        options: { origin: string | string[] },
+        options: { origin: string | string[]; credentials: boolean },
       ) => void,
     ) => {
-      const isPublic = PUBLIC_PATHS.some((path) => path.test(req.path));
-      done(null, { origin: isPublic ? '*' : [env.WEB_ORIGIN] });
+      const open = isPublic(req);
+      done(null, { origin: open ? '*' : [webOrigin], credentials: !open });
     },
   );
+  // The browser sends the login cookie from any page on the same domain, and some
+  // requests without asking CORS first. So only our own dashboard may change things.
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const { origin } = req.headers;
+    const changes = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+    if (changes && origin && origin !== webOrigin && !isPublic(req)) {
+      res.status(403).json({
+        statusCode: 403,
+        message: 'This request did not come from the Asko dashboard.',
+      });
+      return;
+    }
+    next();
+  });
   // Pasted text can be 200,000 characters, and Bangla takes 3 bytes for each.
   app.useBodyParser('json', { limit: '2mb' });
   app.enableShutdownHooks();

@@ -10,7 +10,7 @@ const app = await NestFactory.create<NestExpressApplication>(AppModule);
 configureApp(app);
 
 const { API_PORT } = app.get<Env>(ENV);
-// The admin API has no login in Phase 1, so it must not be reachable from the network.
+// The chat is open to everyone and has no limits yet, so keep it off the network.
 await app.listen(API_PORT, '127.0.0.1');
 await app.get(IngestionService).recoverInterrupted();
 new Logger('Bootstrap').log(`API ready on http://localhost:${API_PORT}/api`);
