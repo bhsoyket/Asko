@@ -3,7 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { AiService } from '../ai/ai.service.js';
 import { RateLimitError } from '../ai/retry.js';
 import { filterImages } from './image-filter.js';
-import { answerPrompt, rewritePrompt } from './prompts.js';
+import { answerPrompt, imageQueryPrompt, rewritePrompt } from './prompts.js';
 import { RetrievalService } from './retrieval.service.js';
 
 const HISTORY_LENGTH = 6;
@@ -21,21 +21,26 @@ export class ChatService {
   async *answer(
     bot: Bot,
     request: ChatRequest,
+    image: Buffer | undefined,
     signal: AbortSignal,
   ): AsyncGenerator<ChatEvent> {
     try {
       const history = recent(request.history);
-      const query = await this.standaloneQuery(
+      const query = await this.searchQuery(
         history,
         request.message,
+        image,
         signal,
       );
-      const chunks = await this.retrieval.search(bot.id, query);
+      const chunks = image
+        ? await this.retrieval.searchByPhoto(bot.id, query)
+        : await this.retrieval.search(bot.id, query);
       const pieces = this.ai.stream(
         answerPrompt({
           ownerInstructions: bot.systemPrompt,
           history,
           message: request.message,
+          image,
           chunks,
         }),
         signal,
@@ -62,17 +67,21 @@ export class ChatService {
   }
 
   /** "এটার দাম কত?" finds nothing until it says what "এটা" is. */
-  private async standaloneQuery(
+  private async searchQuery(
     history: ChatMessage[],
     message: string,
+    image: Buffer | undefined,
     signal: AbortSignal,
   ): Promise<string> {
-    if (history.length === 0) return message;
+    if (!image && history.length === 0) return message;
     const query = await this.ai.complete(
-      rewritePrompt(history, message),
+      image
+        ? imageQueryPrompt(history, message, image)
+        : rewritePrompt(history, message),
       signal,
     );
-    return query || message;
+    // An empty text cannot be embedded. A blocked photo without a message has none.
+    return query || message || 'product photo';
   }
 }
 

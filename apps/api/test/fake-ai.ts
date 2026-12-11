@@ -3,13 +3,19 @@ import { EMBEDDING_DIMENSIONS } from '../src/db/schema.js';
 
 type Ai = Pick<
   AiService,
-  'embedDocuments' | 'embedQuery' | 'transcribePages' | 'complete' | 'stream'
+  | 'embedDocuments'
+  | 'embedQuery'
+  | 'transcribePages'
+  | 'describeImage'
+  | 'complete'
+  | 'stream'
 >;
 
 /** Stands in for Gemini. Tests never call the real API. */
 export class FakeAi implements Ai {
   // What it answers
   transcript = '';
+  description = 'White panjabi\nবাংলায়: সাদা পাঞ্জাবি';
   rewritten = '';
   answer: string[] = [];
   failure: Error | undefined;
@@ -19,6 +25,8 @@ export class FakeAi implements Ai {
   // What it was asked
   queries: string[] = [];
   prompt: Prompt | undefined;
+  rewritePrompt: Prompt | undefined;
+  described: Buffer[] = [];
   signal: AbortSignal | undefined;
 
   async embedDocuments(texts: string[]): Promise<number[][]> {
@@ -37,7 +45,13 @@ export class FakeAi implements Ai {
     return this.transcript;
   }
 
-  async complete(): Promise<string> {
+  async describeImage(image: Buffer): Promise<string> {
+    this.described.push(image);
+    return this.description;
+  }
+
+  async complete(prompt: Prompt): Promise<string> {
+    this.rewritePrompt = prompt;
     return this.rewritten;
   }
 

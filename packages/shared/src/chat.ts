@@ -7,12 +7,20 @@ export const chatMessageSchema = z.strictObject({
 });
 export type ChatMessage = z.infer<typeof chatMessageSchema>;
 
-export const chatRequestSchema = z.strictObject({
-  botId: botIdSchema,
-  message: z.string().trim().min(1).max(2_000),
-  /** Earlier messages, oldest first. The server uses only the last few. */
-  history: z.array(chatMessageSchema).max(100).default([]),
-});
+export const chatRequestSchema = z
+  .strictObject({
+    botId: botIdSchema,
+    /** Can be empty when there is an image. */
+    message: z.string().trim().max(2_000),
+    /** A photo of up to 1 MB as base64. See prepareChatImage. */
+    image: z.base64().min(1).max(1_400_000).optional(),
+    /** Earlier messages, oldest first. The server uses only the last few. */
+    history: z.array(chatMessageSchema).max(100).default([]),
+  })
+  .refine((request) => request.message || request.image, {
+    message: 'Write a message or add an image.',
+    path: ['message'],
+  });
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
 
 /**

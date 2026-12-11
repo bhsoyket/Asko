@@ -19,8 +19,18 @@ export async function detectSourceType(
   if (data.length === 0) throw new IngestionError('The file is empty.');
 
   if (type === 'text' || type === 'csv') decodeText(data);
-  else if ((await fileTypeFromBuffer(data))?.ext !== extension.slice(1)) {
+  else if (!hasType((await fileTypeFromBuffer(data))?.ext, extension)) {
     throw new IngestionError(`The content is not a valid ${extension} file.`);
   }
   return type;
+}
+
+const IMAGES = ['jpg', 'png', 'webp'];
+
+/** Images are redrawn anyway, so a PNG that is named .jpg is fine. */
+function hasType(actual: string | undefined, extension: string): boolean {
+  if (UPLOAD_TYPES[extension] === 'image') {
+    return actual !== undefined && IMAGES.includes(actual);
+  }
+  return actual === extension.slice(1);
 }

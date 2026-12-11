@@ -1,21 +1,19 @@
 'use client';
 
 import type { Bot } from '@asko/shared';
-import { RotateCcw, SendHorizontal, Square } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { RotateCcw } from 'lucide-react';
+import { useLayoutEffect, useRef } from 'react';
 import { textColorOn } from '@/lib/color';
 import { useOnline, useSources } from '@/lib/queries';
 import { useChat } from '@/lib/use-chat';
 import { Button } from '../ui/button';
+import { ChatInput } from './chat-input';
 import { MessageBubble } from './message-bubble';
-
-const MAX_MESSAGE_LENGTH = 2_000;
 
 export function Playground({ bot }: { bot: Bot }) {
   const chat = useChat(bot.id);
   const online = useOnline();
   const sources = useSources();
-  const [draft, setDraft] = useState('');
   const list = useRef<HTMLDivElement>(null);
   const followEnd = useRef(true);
 
@@ -24,15 +22,6 @@ export function Playground({ bot }: { bot: Bot }) {
     const element = list.current;
     if (element && followEnd.current) element.scrollTop = element.scrollHeight;
   }, [chat.messages]);
-
-  const text = draft.trim();
-  const canSend = text.length > 0 && !chat.streaming;
-  function send() {
-    if (!canSend) return;
-    followEnd.current = true;
-    setDraft('');
-    chat.send(text);
-  }
 
   const noKnowledge =
     sources.data && !sources.data.some((source) => source.chunkCount > 0);
@@ -109,53 +98,14 @@ export function Playground({ bot }: { bot: Bot }) {
             The bot has no sources yet, so it can only greet you.
           </p>
         )}
-        <form
-          className="flex items-end gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            send();
+        <ChatInput
+          streaming={chat.streaming}
+          onStop={chat.stop}
+          onSend={(text, image) => {
+            followEnd.current = true;
+            chat.send(text, image);
           }}
-        >
-          <textarea
-            aria-label="Your message"
-            className="input field-sizing-content max-h-40 min-h-11 flex-1 resize-none"
-            rows={1}
-            value={draft}
-            maxLength={MAX_MESSAGE_LENGTH}
-            placeholder="Ask something as a customer would"
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              // While a Bangla keyboard is composing, Enter belongs to the keyboard.
-              if (
-                event.key === 'Enter' &&
-                !event.shiftKey &&
-                !event.nativeEvent.isComposing
-              ) {
-                event.preventDefault();
-                send();
-              }
-            }}
-          />
-          {chat.streaming ? (
-            <Button
-              className="size-11 px-0"
-              aria-label="Stop"
-              onClick={chat.stop}
-            >
-              <Square className="size-4" aria-hidden />
-            </Button>
-          ) : (
-            <Button
-              type="submit"
-              variant="primary"
-              className="size-11 px-0"
-              aria-label="Send"
-              disabled={!canSend}
-            >
-              <SendHorizontal className="size-4" aria-hidden />
-            </Button>
-          )}
-        </form>
+        />
       </footer>
     </section>
   );

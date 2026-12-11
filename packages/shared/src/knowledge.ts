@@ -17,6 +17,10 @@ export const UPLOAD_TYPES: Readonly<Record<string, SourceType>> = {
   '.docx': 'docx',
   '.xlsx': 'excel',
   '.csv': 'csv',
+  '.jpg': 'image',
+  '.jpeg': 'image',
+  '.png': 'image',
+  '.webp': 'image',
   '.txt': 'text',
 };
 

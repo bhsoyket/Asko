@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { DEFAULT_BOT_ID, type Source, sourceSchema } from '@asko/shared';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { eq } from 'drizzle-orm';
+import sharp from 'sharp';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp } from '../../test/create-test-app.js';
@@ -125,6 +126,84 @@ describe('sources API', () => {
         { content: 'Product: Saree | Price: 2200', images: [] },
       ]),
     );
+  });
+
+  describe('images', () => {
+    const photo = () =>
+      sharp({
+        create: { width: 2000, height: 1000, channels: 3, background: '#fff' },
+      })
+        .jpeg()
+        // Turned by 90 degrees, with the place where it was taken.
+        .withExif({
+          IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '23/1 48/1 0/1' },
+        })
+        .withMetadata({ orientation: 6 })
+        .toBuffer();
+    const upload = (data: Buffer, name: string) =>
+      api().post(`${url}/files`).attach('file', data, name);
+
+    it('describes a photo and serves it without its hidden details', async () => {
+      await upload(await photo(), 'সাদা পাঞ্জাবি.JPG').expect(202);
+      const [source] = await listed();
+      expect(source).toMatchObject({ sourceType: 'image', status: 'ready' });
+      expect(source!.fileUrl).toMatch(/^http:\/\/api\.test\/api\/images\//);
+
+      const [chunk] = await db.select().from(knowledgeChunks);
+      expect(chunk!.content).toBe(
+        'Name: সাদা পাঞ্জাবি\nWhite panjabi\nবাংলায়: সাদা পাঞ্জাবি'.normalize(
+          'NFC',
+        ),
+      );
+      const path = new URL(source!.fileUrl!).pathname;
+      expect(chunk!.images).toEqual([
+        { url: path, caption: 'সাদা পাঞ্জাবি'.normalize('NFC') },
+      ]);
+
+      const res = await api()
+        .get(path)
+        .set('Origin', 'http://shop.test')
+        .expect(200)
+        .expect('content-type', 'image/webp')
+        .expect('access-control-allow-origin', '*');
+      const image = await sharp(res.body).metadata();
+      expect(image).toMatchObject({ width: 800, height: 1600 });
+      expect(image.exif).toBeUndefined();
+
+      await api().delete(`${url}/${source!.id}`).expect(204);
+      await api().get(path).expect(404);
+    });
+
+    it('never serves a document as an image', async () => {
+      await addText('Panjabi 1450');
+      const [name] = files();
+      await api().get(`/api/images/${DEFAULT_BOT_ID}/${name}`).expect(404);
+      await api().get(`/api/images/${DEFAULT_BOT_ID}/..%2F${name}`).expect(400);
+    });
+
+    it('drops the image address when a document replaces the image', async () => {
+      await upload(await photo(), 'a.jpg').expect(202);
+      const [source] = await listed();
+      await replace(source!.id, 'Panjabi 1600').expect(202);
+      expect(await listed()).toMatchObject([
+        { sourceType: 'text', fileUrl: null },
+      ]);
+      await api().get(new URL(source!.fileUrl!).pathname).expect(404);
+    });
+
+    it('rejects a damaged image, and explains when it cannot be described', async () => {
+      const data = await photo();
+      await upload(data.subarray(0, 200), 'a.jpg').expect(400);
+      await upload(Buffer.from('hello'), 'a.png').expect(400);
+      ai.description = '';
+      await upload(data, 'a.png').expect(202);
+      expect(await listed()).toMatchObject([
+        {
+          status: 'failed',
+          errorMessage: 'The AI could not describe this image.',
+        },
+      ]);
+    });
   });
 
   it('accepts a long Bangla paste', async () => {

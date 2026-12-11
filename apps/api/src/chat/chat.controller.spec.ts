@@ -2,6 +2,7 @@ import { request as httpRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { type ChatEvent, chatEventSchema, DEFAULT_BOT_ID } from '@asko/shared';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import sharp from 'sharp';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp } from '../../test/create-test-app.js';
@@ -51,10 +52,14 @@ describe('chat stream', () => {
     content: string,
     degrees: number,
     imageUrl?: string,
+    file: { fileName: string; sourceType: 'text' | 'image' } = {
+      fileName: 'f',
+      sourceType: 'text',
+    },
   ) {
     const [source] = await db
       .insert(sources)
-      .values({ botId, fileName: 'f', sourceType: 'text', storageKey: 'f' })
+      .values({ botId, ...file, storageKey: 'f' })
       .returning();
     await db.insert(knowledgeChunks).values({
       botId,
@@ -154,6 +159,67 @@ describe('chat stream', () => {
       .join('');
     expect(text).toContain('cdn.test');
     expect(text).not.toContain('evil.test');
+  });
+
+  describe('a photo from the customer', () => {
+    const photo = async () =>
+      (
+        await sharp({
+          create: { width: 30, height: 20, channels: 3, background: '#f00' },
+        })
+          .png()
+          .toBuffer()
+      ).toString('base64');
+
+    it('is turned into a search, and is shown to the model that answers', async () => {
+      ai.rewritten = 'red silk saree price';
+      await addChunk(DEFAULT_BOT_ID, 'Saree 2200', 0, '/api/images/b/i');
+      ai.answer = ['![s](http://api.test/api/images/b/i)'];
+      expect(await chat({ message: '', image: await photo() })).toEqual([
+        { type: 'token', text: '![s](http://api.test/api/images/b/i)' },
+        { type: 'done' },
+      ]);
+      expect(ai.queries).toEqual(['red silk saree price']);
+      for (const prompt of [ai.rewritePrompt, ai.prompt]) {
+        const parts = prompt!.contents.at(-1)!.parts!;
+        expect(parts.some((p) => p.inlineData?.mimeType === 'image/webp')).toBe(
+          true,
+        );
+      }
+      expect(promptText()).toContain('Saree 2200');
+    });
+
+    it('also searches the name of the matching shop photo', async () => {
+      ai.rewritten = 'white shoe with stripes';
+      const photoOf = (fileName: string, degrees: number) =>
+        addChunk(DEFAULT_BOT_ID, fileName, degrees, '/api/images/b/i', {
+          fileName,
+          sourceType: 'image',
+        });
+      await photoOf('IMG_1.jpg', 0);
+      await photoOf('Classic White.jpg', 10);
+      await chat({ message: '', image: await photo() });
+      expect(ai.queries).toEqual(['white shoe with stripes', 'Classic White']);
+    });
+
+    it('still gets an answer when the photo cannot be turned into a search', async () => {
+      ai.rewritten = '';
+      await chat({ message: 'দাম কত?', image: await photo() });
+      await chat({ message: '', image: await photo() });
+      expect(ai.queries).toEqual(['দাম কত?', 'product photo']);
+    });
+
+    it('is refused when it is not an image or too large', async () => {
+      const post = (body: object) =>
+        request(app.getHttpServer())
+          .post(url)
+          .send({ botId: DEFAULT_BOT_ID, message: 'hi', ...body });
+      const text = Buffer.from('not an image').toString('base64');
+      expect((await post({ image: text })).status).toBe(400);
+      expect((await post({ image: '<svg>' })).status).toBe(400);
+      expect((await post({ image: 'A'.repeat(1_400_004) })).status).toBe(400);
+      expect((await post({ message: '' })).status).toBe(400);
+    });
   });
 
   it('reports failures as an event without internal details', async () => {

@@ -18,6 +18,21 @@ export class StorageService {
     return readFile(this.path(key));
   }
 
+  async find(key: string): Promise<Buffer | undefined> {
+    try {
+      return await this.get(key);
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'ENOENT'
+      ) {
+        return undefined;
+      }
+      throw error;
+    }
+  }
+
   /** Deleting a file that is already gone is not an error. */
   async delete(key: string): Promise<void> {
     await rm(this.path(key), { force: true });

@@ -29,9 +29,19 @@ export function SourceCard({
 
   return (
     <li className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3">
-      <span className="mt-0.5 w-12 shrink-0 rounded-md bg-slate-100 py-1 text-center text-xs font-semibold text-slate-700">
-        {badges[source.sourceType]}
-      </span>
+      {source.fileUrl ? (
+        // eslint-disable-next-line next/no-img-element
+        <img
+          src={source.fileUrl}
+          alt=""
+          loading="lazy"
+          className="size-12 shrink-0 rounded-md bg-slate-100 object-cover"
+        />
+      ) : (
+        <span className="mt-0.5 w-12 shrink-0 rounded-md bg-slate-100 py-1 text-center text-xs font-semibold text-slate-700">
+          {badges[source.sourceType]}
+        </span>
+      )}
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium" title={source.fileName}>
           {source.fileName}

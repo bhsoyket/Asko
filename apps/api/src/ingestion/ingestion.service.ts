@@ -23,6 +23,8 @@ export interface IngestionJob {
   fileName: string;
   sourceType: SourceType;
   storageKey: string;
+  /** The public address of an image. Documents have none. */
+  fileUrl: string | null;
   /** The file this one replaces. Deleted only after the new content is live. */
   previousStorageKey?: string;
 }
@@ -90,9 +92,7 @@ export class IngestionService
     if (this.stopping) return;
     try {
       const data = await this.storage.get(job.storageKey);
-      const chunks = await parseToChunks(job.sourceType, data, (pages) =>
-        this.ai.transcribePages(pages),
-      );
+      const chunks = await parseToChunks(job, data, this.ai);
       const vectors = await this.ai.embedDocuments(
         chunks.map((chunk) => chunk.content),
         job.fileName,
@@ -120,6 +120,7 @@ export class IngestionService
           fileName: job.fileName,
           sourceType: job.sourceType,
           storageKey: job.storageKey,
+          fileUrl: job.fileUrl,
           chunkCount: chunks.length,
           status: 'ready',
           errorMessage: null,

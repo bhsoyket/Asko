@@ -4,19 +4,32 @@ import { IngestionError } from '../ingestion-error.js';
 import { parseCsv } from './csv.js';
 import { parseDocx } from './docx.js';
 import { parseExcel } from './excel.js';
+import { describeImage } from './image.js';
 import { convertLegacyBanglaLines } from './legacy-bangla.js';
-import { parsePdf, type TranscribePages } from './pdf.js';
+import { parsePdf } from './pdf.js';
 import { type Chunk, tableToChunks } from './table.js';
 import { decodeText } from './text.js';
 
 export type { Chunk };
 
+/** The work that only Gemini can do. Implemented by AiService. */
+export interface Vision {
+  transcribePages(pages: Buffer[]): Promise<string>;
+  describeImage(image: Buffer): Promise<string>;
+}
+
+export interface ParseInput {
+  sourceType: SourceType;
+  fileName: string;
+  fileUrl: string | null;
+}
+
 export async function parseToChunks(
-  type: SourceType,
+  input: ParseInput,
   data: Buffer,
-  transcribePages: TranscribePages,
+  vision: Vision,
 ): Promise<Chunk[]> {
-  const chunks = await parse(type, data, transcribePages);
+  const chunks = await parse(input, data, vision);
   if (chunks.length === 0) {
     throw new IngestionError('No text was found in the file.');
   }
@@ -24,13 +37,15 @@ export async function parseToChunks(
 }
 
 async function parse(
-  type: SourceType,
+  input: ParseInput,
   data: Buffer,
-  transcribePages: TranscribePages,
+  vision: Vision,
 ): Promise<Chunk[]> {
-  switch (type) {
+  switch (input.sourceType) {
     case 'pdf':
-      return fromText(await parsePdf(data, transcribePages));
+      return fromText(
+        await parsePdf(data, (pages) => vision.transcribePages(pages)),
+      );
     case 'docx':
       return fromText(await parseDocx(data));
     case 'text':
@@ -39,8 +54,12 @@ async function parse(
       return (await parseExcel(data)).flatMap(tableToChunks);
     case 'csv':
       return parseCsv(data).flatMap(tableToChunks);
+    case 'image':
+      return describeImage(input, data, vision);
     default:
-      throw new IngestionError(`Files of type ${type} are not supported yet.`);
+      throw new IngestionError(
+        `Files of type ${input.sourceType} are not supported yet.`,
+      );
   }
 }
 

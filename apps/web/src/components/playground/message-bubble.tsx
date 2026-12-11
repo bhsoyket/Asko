@@ -1,4 +1,4 @@
-import type { UiMessage } from '@/lib/use-chat';
+import { chatImageUrl, type UiMessage } from '@/lib/use-chat';
 import { textColorOn } from '@/lib/color';
 import { Alert } from '../ui/alert';
 import { Button } from '../ui/button';
@@ -20,6 +20,14 @@ export function MessageBubble({
         style={{ background: themeColor, color: textColorOn(themeColor) }}
       >
         <span className="sr-only">You: </span>
+        {message.image && (
+          // eslint-disable-next-line next/no-img-element
+          <img
+            src={chatImageUrl(message.image)}
+            alt="Sent by you"
+            className="my-1 max-h-56 rounded-lg"
+          />
+        )}
         {message.content}
       </div>
     );

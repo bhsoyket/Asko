@@ -10,5 +10,6 @@ export const testEnv: Env = {
   UPLOAD_DIR: join(tmpdir(), 'asko-test-uploads'),
   MAX_UPLOAD_MB: 1,
   API_PORT: 4000,
+  API_PUBLIC_URL: 'http://api.test',
   WEB_ORIGIN: 'http://web.test',
 };

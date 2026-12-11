@@ -8,6 +8,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { and, desc, eq, ne } from 'drizzle-orm';
+import { ENV, type Env } from '../config/env.js';
+import {
+  imagePath,
+  imageStorageKey,
+  publicImageUrl,
+} from '../images/image-url.js';
+import { normalizeImage } from '../images/normalize-image.js';
 import { BotsService } from '../bots/bots.service.js';
 import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
@@ -22,10 +29,14 @@ export interface UploadedFile {
   buffer: Buffer;
 }
 
+/** Large enough to look sharp on a phone held upright. */
+const MAX_IMAGE_SIZE = 1600;
+
 @Injectable()
 export class SourcesService {
   constructor(
     @Inject(DB) private readonly db: Db,
+    @Inject(ENV) private readonly env: Env,
     private readonly bots: BotsService,
     private readonly ingestion: IngestionService,
     private readonly storage: StorageService,
@@ -38,7 +49,7 @@ export class SourcesService {
       .from(sources)
       .where(eq(sources.botId, botId))
       .orderBy(desc(sources.createdAt), desc(sources.id));
-    return rows.map(toSource);
+    return rows.map((row) => this.toSource(row));
   }
 
   /** Pasted text is stored as a .txt file, so it can be replaced like any other. */
@@ -57,7 +68,7 @@ export class SourcesService {
       .values({ botId, ...stored })
       .returning();
     this.ingestion.enqueue({ sourceId: row!.id, botId, ...stored });
-    return toSource(row!);
+    return this.toSource(row!);
   }
 
   /** The old content keeps answering questions until the new file is ready. */
@@ -90,7 +101,7 @@ export class SourcesService {
       ...stored,
       previousStorageKey: row.storageKey,
     });
-    return toSource(row);
+    return this.toSource(row);
   }
 
   /** The chunks go with the row, through the foreign key. */
@@ -115,9 +126,19 @@ export class SourcesService {
     const fileName = file.originalname.normalize('NFC').slice(-255);
     try {
       const sourceType = await detectSourceType(fileName, file.buffer);
-      const storageKey = `${botId}/${randomUUID()}`;
+      const id = randomUUID();
+      if (sourceType === 'image') {
+        const storageKey = imageStorageKey(botId, id);
+        await this.storage.put(
+          storageKey,
+          await normalizeImage(file.buffer, MAX_IMAGE_SIZE),
+        );
+        const fileUrl = imagePath(botId, id);
+        return { fileName, sourceType, storageKey, fileUrl };
+      }
+      const storageKey = `${botId}/${id}`;
       await this.storage.put(storageKey, file.buffer);
-      return { fileName, sourceType, storageKey };
+      return { fileName, sourceType, storageKey, fileUrl: null };
     } catch (error) {
       if (error instanceof IngestionError) {
         throw new BadRequestException(error.message);
@@ -125,17 +146,18 @@ export class SourcesService {
       throw error;
     }
   }
-}
 
-function toSource(row: typeof sources.$inferSelect): Source {
-  return {
-    id: row.id,
-    fileName: row.fileName,
-    sourceType: row.sourceType,
-    fileUrl: row.fileUrl,
-    chunkCount: row.chunkCount,
-    status: row.status,
-    errorMessage: row.errorMessage,
-    createdAt: row.createdAt.toISOString(),
-  };
+  private toSource(row: typeof sources.$inferSelect): Source {
+    return {
+      id: row.id,
+      fileName: row.fileName,
+      sourceType: row.sourceType,
+      fileUrl:
+        row.fileUrl && publicImageUrl(row.fileUrl, this.env.API_PUBLIC_URL),
+      chunkCount: row.chunkCount,
+      status: row.status,
+      errorMessage: row.errorMessage,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
 }

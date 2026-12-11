@@ -22,6 +22,8 @@ const envSchema = databaseEnvSchema.extend({
     .transform((dir) => resolve(APP_ROOT, dir)),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(20),
   API_PORT: z.coerce.number().int().positive().default(4000),
+  /** Where visitors' browsers reach this API. Image links start with it. */
+  API_PUBLIC_URL: z.url().default('http://localhost:4000'),
   WEB_ORIGIN: z.url().default('http://localhost:3000'),
 });
 

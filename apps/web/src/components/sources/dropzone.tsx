@@ -30,7 +30,11 @@ export function Dropzone({ onFiles }: { onFiles: (files: File[]) => void }) {
       <FileUp className="mb-1 size-6 text-slate-500" aria-hidden />
       <span className="font-medium">Drop files here, or click to choose</span>
       <span className="text-sm text-slate-600">
-        PDF, Word (.docx), Excel (.xlsx), CSV or text (.txt)
+        PDF, Word (.docx), Excel (.xlsx), CSV, text (.txt) or images (JPG, PNG,
+        WebP)
+      </span>
+      <span className="text-sm text-slate-600">
+        Name a product photo after the product, so the bot knows what it is.
       </span>
       <input
         type="file"
