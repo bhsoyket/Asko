@@ -12,7 +12,7 @@ export interface UiMessage extends ChatMessage {
 
 const HISTORY_SENT = 10;
 const ERRORS = {
-  busy: 'The AI is busy right now. Please try again in a minute.',
+  busy: 'The AI is busy right now. Please try again later.',
   failed: 'The answer could not be completed. Please try again.',
 };
 

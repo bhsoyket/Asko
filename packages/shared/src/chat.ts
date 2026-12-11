@@ -25,7 +25,7 @@ export type ChatRequest = z.infer<typeof chatRequestSchema>;
 
 /**
  * Server-sent events from POST /api/chat-stream. Every stream ends with `done`
- * or `error`. `busy` means trying again in a minute can help.
+ * or `error`. `busy` means a limit was reached, so trying again later can help.
  */
 export const chatEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('token'), text: z.string() }),

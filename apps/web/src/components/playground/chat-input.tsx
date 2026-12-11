@@ -1,19 +1,29 @@
 'use client';
 
 import { prepareChatImage } from '@asko/shared';
-import { ImagePlus, SendHorizontal, Square, X } from 'lucide-react';
+import {
+  ImagePlus,
+  LoaderCircle,
+  Mic,
+  SendHorizontal,
+  Square,
+  X,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 import { chatImageUrl } from '@/lib/use-chat';
+import { useDictation } from '@/lib/use-dictation';
 import { Alert } from '../ui/alert';
 import { Button } from '../ui/button';
 
 const MAX_MESSAGE_LENGTH = 2_000;
 
 export function ChatInput({
+  botId,
   streaming,
   onSend,
   onStop,
 }: {
+  botId: string;
   streaming: boolean;
   onSend: (text: string, image?: string) => void;
   onStop: () => void;
@@ -22,9 +32,23 @@ export function ChatInput({
   const [image, setImage] = useState<string>();
   const [error, setError] = useState<string>();
   const fileInput = useRef<HTMLInputElement>(null);
+  const textInput = useRef<HTMLTextAreaElement>(null);
+  const dictation = useDictation(botId, (spoken) => {
+    // Added to the draft, so the visitor can correct it before sending.
+    setDraft((old) =>
+      (old.trim() ? `${old.trimEnd()} ${spoken}` : spoken).slice(
+        0,
+        MAX_MESSAGE_LENGTH,
+      ),
+    );
+    textInput.current?.focus();
+  });
 
   const text = draft.trim();
-  const canSend = (text.length > 0 || image !== undefined) && !streaming;
+  const canSend =
+    (text.length > 0 || image !== undefined) &&
+    !streaming &&
+    dictation.state === 'idle';
 
   function send() {
     if (!canSend) return;
@@ -53,6 +77,39 @@ export function ChatInput({
       }}
     >
       {error && <Alert onDismiss={() => setError(undefined)}>{error}</Alert>}
+      {dictation.error && (
+        <Alert onDismiss={dictation.dismissError}>{dictation.error}</Alert>
+      )}
+      {dictation.state !== 'idle' && (
+        <div className="flex items-center gap-2 px-1 text-sm text-slate-700">
+          {dictation.state === 'recording' ? (
+            <>
+              <span
+                aria-hidden
+                className="size-2.5 animate-pulse rounded-full bg-red-600"
+              />
+              <span role="status">
+                Listening. Press stop when you are done.
+              </span>
+              <span className="tabular-nums" aria-hidden>
+                {dictation.seconds} s
+              </span>
+            </>
+          ) : (
+            <>
+              <LoaderCircle className="size-4 animate-spin" aria-hidden />
+              <span role="status">Writing down what you said…</span>
+            </>
+          )}
+          <Button
+            variant="ghost"
+            className="ml-auto"
+            onClick={dictation.cancel}
+          >
+            Cancel
+          </Button>
+        </div>
+      )}
       {image && (
         <div className="relative self-start">
           {/* eslint-disable-next-line next/no-img-element */}
@@ -92,7 +149,30 @@ export function ChatInput({
         >
           <ImagePlus className="size-5" aria-hidden />
         </Button>
+        {dictation.state === 'recording' ? (
+          <Button
+            variant="danger"
+            className="size-11 px-0"
+            aria-label="Stop recording"
+            title="Stop recording"
+            onClick={dictation.stop}
+          >
+            <Square className="size-4" aria-hidden />
+          </Button>
+        ) : (
+          <Button
+            variant="ghost"
+            className="size-11 px-0"
+            aria-label="Speak instead of typing"
+            title="Speak instead of typing"
+            disabled={dictation.state === 'writing'}
+            onClick={dictation.start}
+          >
+            <Mic className="size-5" aria-hidden />
+          </Button>
+        )}
         <textarea
+          ref={textInput}
           aria-label="Your message"
           className="input field-sizing-content max-h-40 min-h-11 flex-1 resize-none"
           rows={1}

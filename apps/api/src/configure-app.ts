@@ -6,7 +6,7 @@ import { ENV, type Env } from './config/env.js';
 /** Called by the widget, which runs on customers' own sites. */
 const PUBLIC_PATHS = [
   /^\/api\/bots\/[^/]+\/public$/,
-  /^\/api\/chat-stream$/,
+  /^\/api\/(chat-stream|transcribe)$/,
   /^\/api\/images\//,
 ];
 

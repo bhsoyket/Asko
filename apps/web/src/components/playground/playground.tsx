@@ -99,6 +99,7 @@ export function Playground({ bot }: { bot: Bot }) {
           </p>
         )}
         <ChatInput
+          botId={bot.id}
           streaming={chat.streaming}
           onStop={chat.stop}
           onSend={(text, image) => {

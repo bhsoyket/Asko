@@ -7,6 +7,7 @@ type Ai = Pick<
   | 'embedQuery'
   | 'transcribePages'
   | 'describeImage'
+  | 'transcribeSpeech'
   | 'complete'
   | 'stream'
 >;
@@ -17,6 +18,7 @@ export class FakeAi implements Ai {
   transcript = '';
   description = 'White panjabi\nবাংলায়: সাদা পাঞ্জাবি';
   rewritten = '';
+  speech = '';
   answer: string[] = [];
   failure: Error | undefined;
   /** When set, calls wait for it, so a test can look at the state halfway. */
@@ -27,6 +29,7 @@ export class FakeAi implements Ai {
   prompt: Prompt | undefined;
   rewritePrompt: Prompt | undefined;
   described: Buffer[] = [];
+  heard: string[] = [];
   signal: AbortSignal | undefined;
 
   async embedDocuments(texts: string[]): Promise<number[][]> {
@@ -48,6 +51,12 @@ export class FakeAi implements Ai {
   async describeImage(image: Buffer): Promise<string> {
     this.described.push(image);
     return this.description;
+  }
+
+  async transcribeSpeech(_audio: Buffer, mimeType: string): Promise<string> {
+    if (this.failure) throw this.failure;
+    this.heard.push(mimeType);
+    return this.speech;
   }
 
   async complete(prompt: Prompt): Promise<string> {

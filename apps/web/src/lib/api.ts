@@ -6,6 +6,8 @@ import {
   healthResponseSchema,
   type Source,
   sourceSchema,
+  type TranscribeRequest,
+  transcribeResponseSchema,
   type UpdateBot,
 } from '@asko/shared';
 import { API_URL } from './config';
@@ -82,6 +84,13 @@ export const api = {
   },
   async deleteSource(botId: string, sourceId: string): Promise<void> {
     await request(`/bots/${botId}/sources/${sourceId}`, { method: 'DELETE' });
+  },
+  async transcribe(
+    body: TranscribeRequest,
+    signal: AbortSignal,
+  ): Promise<string> {
+    const res = await request('/transcribe', { ...json('POST', body), signal });
+    return transcribeResponseSchema.parse(await res.json()).text;
   },
   async chat(
     body: ChatRequest,
