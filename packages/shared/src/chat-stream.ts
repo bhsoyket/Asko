@@ -1,4 +1,4 @@
-import { type ChatEvent, chatEventSchema } from './chat.js';
+import type { ChatEvent } from './chat.js';
 
 /**
  * Reads the events of POST /api/chat-stream. EventSource cannot be used for that,
@@ -20,7 +20,7 @@ export async function* readChatEvents(
       for (const block of blocks) {
         const data = /^data: (.*)$/m.exec(block)?.[1];
         if (!data) continue;
-        const event = chatEventSchema.parse(JSON.parse(data));
+        const event = toChatEvent(JSON.parse(data));
         yield event;
         if (event.type !== 'token') return;
       }
@@ -31,4 +31,18 @@ export async function* readChatEvents(
   } finally {
     await reader.cancel().catch(() => {});
   }
+}
+
+/** Checks by hand what chatEventSchema describes, so that zod is not needed here. */
+function toChatEvent(data: unknown): ChatEvent {
+  if (data && typeof data === 'object' && 'type' in data) {
+    if (data.type === 'done') return { type: 'done' };
+    if (data.type === 'token' && 'text' in data) {
+      return { type: 'token', text: String(data.text) };
+    }
+    if (data.type === 'error' && 'code' in data) {
+      return { type: 'error', code: data.code === 'busy' ? 'busy' : 'failed' };
+    }
+  }
+  throw new Error('Unknown chat event');
 }

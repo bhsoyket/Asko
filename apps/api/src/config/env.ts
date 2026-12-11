@@ -20,6 +20,11 @@ const envSchema = databaseEnvSchema.extend({
     .string()
     .default('./uploads')
     .transform((dir) => resolve(APP_ROOT, dir)),
+  /** The built widget, which customers' sites load from this API. */
+  WIDGET_FILE: z
+    .string()
+    .default('../widget/dist/asko-widget.js')
+    .transform((file) => resolve(APP_ROOT, file)),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(20),
   API_PORT: z.coerce.number().int().positive().default(4000),
   /** Where visitors' browsers reach this API. Image links start with it. */

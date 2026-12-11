@@ -1,9 +1,8 @@
 'use client';
 
-import type { Bot } from '@asko/shared';
+import { type Bot, textColorOn } from '@asko/shared';
 import { RotateCcw } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
-import { textColorOn } from '@/lib/color';
 import { useOnline, useSources } from '@/lib/queries';
 import { useChat } from '@/lib/use-chat';
 import { Button } from '../ui/button';
@@ -18,10 +17,11 @@ export function Playground({ bot }: { bot: Bot }) {
   const followEnd = useRef(true);
 
   // Follows the answer, unless the reader has scrolled up.
-  useLayoutEffect(() => {
+  const scrollToEnd = () => {
     const element = list.current;
     if (element && followEnd.current) element.scrollTop = element.scrollHeight;
-  }, [chat.messages]);
+  };
+  useLayoutEffect(scrollToEnd, [chat.messages]);
 
   const noKnowledge =
     sources.data && !sources.data.some((source) => source.chunkCount > 0);
@@ -54,7 +54,7 @@ export function Playground({ bot }: { bot: Bot }) {
         </div>
         <Button
           variant="ghost"
-          onClick={chat.clear}
+          onClick={() => chat.session.clear()}
           disabled={chat.messages.length === 0}
         >
           <RotateCcw className="size-4" aria-hidden />
@@ -68,6 +68,8 @@ export function Playground({ bot }: { bot: Bot }) {
         aria-label="Messages"
         // Scrolling by keyboard needs the list to take focus.
         tabIndex={0}
+        // A picture takes its place only once it has loaded.
+        onLoadCapture={scrollToEnd}
         onScroll={(event) => {
           const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
           followEnd.current = scrollHeight - scrollTop - clientHeight < 48;
@@ -87,7 +89,11 @@ export function Playground({ bot }: { bot: Bot }) {
             key={message.id}
             message={message}
             themeColor={bot.themeColor}
-            onRetry={i === chat.messages.length - 1 ? chat.retry : undefined}
+            onRetry={
+              i === chat.messages.length - 1
+                ? () => void chat.session.retry()
+                : undefined
+            }
           />
         ))}
       </div>
@@ -99,12 +105,12 @@ export function Playground({ bot }: { bot: Bot }) {
           </p>
         )}
         <ChatInput
-          botId={bot.id}
+          bot={bot}
           streaming={chat.streaming}
-          onStop={chat.stop}
+          onStop={() => chat.session.stop()}
           onSend={(text, image) => {
             followEnd.current = true;
-            chat.send(text, image);
+            void chat.session.send(text, image);
           }}
         />
       </footer>

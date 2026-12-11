@@ -1,6 +1,11 @@
 'use client';
 
-import { prepareChatImage } from '@asko/shared';
+import {
+  addSpoken,
+  type Bot,
+  prepareChatImage,
+  type SpeechLanguage,
+} from '@asko/shared';
 import {
   ImagePlus,
   LoaderCircle,
@@ -9,7 +14,7 @@ import {
   Square,
   X,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { chatImageUrl } from '@/lib/use-chat';
 import { useDictation } from '@/lib/use-dictation';
 import { Alert } from '../ui/alert';
@@ -18,12 +23,12 @@ import { Button } from '../ui/button';
 const MAX_MESSAGE_LENGTH = 2_000;
 
 export function ChatInput({
-  botId,
+  bot,
   streaming,
   onSend,
   onStop,
 }: {
-  botId: string;
+  bot: Bot;
   streaming: boolean;
   onSend: (text: string, image?: string) => void;
   onStop: () => void;
@@ -33,22 +38,23 @@ export function ChatInput({
   const [error, setError] = useState<string>();
   const fileInput = useRef<HTMLInputElement>(null);
   const textInput = useRef<HTMLTextAreaElement>(null);
-  const dictation = useDictation(botId, (spoken) => {
+  const voice = useDictation(bot, (spoken) => {
     // Added to the draft, so the visitor can correct it before sending.
-    setDraft((old) =>
-      (old.trim() ? `${old.trimEnd()} ${spoken}` : spoken).slice(
-        0,
-        MAX_MESSAGE_LENGTH,
-      ),
-    );
+    setDraft((old) => addSpoken(old, spoken, MAX_MESSAGE_LENGTH));
     textInput.current?.focus();
   });
+
+  // Long speech grows out of the box. Its newest words should stay in view.
+  useEffect(() => {
+    const box = textInput.current;
+    if (box && voice.heard) box.scrollTop = box.scrollHeight;
+  }, [voice.heard]);
 
   const text = draft.trim();
   const canSend =
     (text.length > 0 || image !== undefined) &&
     !streaming &&
-    dictation.state === 'idle';
+    voice.phase === 'idle';
 
   function send() {
     if (!canSend) return;
@@ -77,22 +83,22 @@ export function ChatInput({
       }}
     >
       {error && <Alert onDismiss={() => setError(undefined)}>{error}</Alert>}
-      {dictation.error && (
-        <Alert onDismiss={dictation.dismissError}>{dictation.error}</Alert>
+      {voice.error && (
+        <Alert onDismiss={() => voice.dictation.dismissError()}>
+          {voice.error}
+        </Alert>
       )}
-      {dictation.state !== 'idle' && (
+      {voice.phase !== 'idle' && (
         <div className="flex items-center gap-2 px-1 text-sm text-slate-700">
-          {dictation.state === 'recording' ? (
+          {voice.phase === 'recording' ? (
             <>
               <span
                 aria-hidden
                 className="size-2.5 animate-pulse rounded-full bg-red-600"
               />
-              <span role="status">
-                Listening. Press stop when you are done.
-              </span>
+              <span role="status">Listening…</span>
               <span className="tabular-nums" aria-hidden>
-                {dictation.seconds} s
+                {voice.seconds} s
               </span>
             </>
           ) : (
@@ -101,10 +107,16 @@ export function ChatInput({
               <span role="status">Writing down what you said…</span>
             </>
           )}
+          {voice.live && (
+            <SpeechLanguageSwitch
+              language={voice.language}
+              onChange={(language) => voice.dictation.setLanguage(language)}
+            />
+          )}
           <Button
             variant="ghost"
             className="ml-auto"
-            onClick={dictation.cancel}
+            onClick={() => voice.dictation.cancel()}
           >
             Cancel
           </Button>
@@ -149,13 +161,13 @@ export function ChatInput({
         >
           <ImagePlus className="size-5" aria-hidden />
         </Button>
-        {dictation.state === 'recording' ? (
+        {voice.phase === 'recording' ? (
           <Button
             variant="danger"
             className="size-11 px-0"
             aria-label="Stop recording"
             title="Stop recording"
-            onClick={dictation.stop}
+            onClick={() => voice.dictation.stop()}
           >
             <Square className="size-4" aria-hidden />
           </Button>
@@ -165,8 +177,8 @@ export function ChatInput({
             className="size-11 px-0"
             aria-label="Speak instead of typing"
             title="Speak instead of typing"
-            disabled={dictation.state === 'writing'}
-            onClick={dictation.start}
+            disabled={voice.phase === 'writing'}
+            onClick={() => void voice.dictation.start()}
           >
             <Mic className="size-5" aria-hidden />
           </Button>
@@ -176,7 +188,8 @@ export function ChatInput({
           aria-label="Your message"
           className="input field-sizing-content max-h-40 min-h-11 flex-1 resize-none"
           rows={1}
-          value={draft}
+          value={addSpoken(draft, voice.heard, MAX_MESSAGE_LENGTH)}
+          readOnly={voice.live}
           maxLength={MAX_MESSAGE_LENGTH}
           placeholder="Ask something as a customer would"
           onChange={(event) => setDraft(event.target.value)}
@@ -217,5 +230,38 @@ export function ChatInput({
         )}
       </div>
     </form>
+  );
+}
+
+const LANGUAGES = [
+  { code: 'bn-BD', name: 'বাংলা' },
+  { code: 'en-US', name: 'English' },
+] as const;
+
+function SpeechLanguageSwitch({
+  language,
+  onChange,
+}: {
+  language: SpeechLanguage;
+  onChange: (language: SpeechLanguage) => void;
+}) {
+  return (
+    <span
+      role="group"
+      aria-label="Language you speak"
+      className="flex rounded-lg bg-slate-100 p-0.5"
+    >
+      {LANGUAGES.map(({ code, name }) => (
+        <button
+          key={code}
+          type="button"
+          aria-pressed={language === code}
+          onClick={() => onChange(code)}
+          className="rounded-md px-2.5 py-1 text-slate-700 aria-pressed:bg-white aria-pressed:font-medium aria-pressed:text-slate-950 aria-pressed:shadow-sm"
+        >
+          {name}
+        </button>
+      ))}
+    </span>
   );
 }

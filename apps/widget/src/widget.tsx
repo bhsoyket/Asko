@@ -1,0 +1,177 @@
+import {
+  type ChatSession,
+  type PublicBot,
+  textColorOn,
+} from '@asko/shared/browser';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { Api } from './api';
+import { ChatInput } from './chat-input';
+import { Icon } from './icons';
+import { Message } from './message';
+import type { Texts } from './texts';
+import { useStore } from './use-store';
+
+export function Widget({
+  bot,
+  session,
+  api,
+  texts,
+}: {
+  bot: PublicBot;
+  session: ChatSession;
+  api: Api;
+  texts: Texts;
+}) {
+  // Undefined until the first click, so a visitor who never chats loads nothing more.
+  const [open, setOpen] = useState<boolean>();
+  const bubble = useRef<HTMLButtonElement>(null);
+  const close = () => setOpen(false);
+
+  // Only now, because small screens hide the bubble while the chat is open.
+  useEffect(() => {
+    if (open === false) bubble.current?.focus();
+  }, [open]);
+
+  return (
+    <div
+      class="widget"
+      data-open={open === true}
+      style={{
+        '--theme': bot.themeColor,
+        '--on-theme': textColorOn(bot.themeColor),
+      }}
+      onKeyDown={(event) => {
+        // The site's own keyboard shortcuts must not react to a message being typed.
+        event.stopPropagation();
+        if (event.key === 'Escape' && !event.isComposing && open) close();
+      }}
+      onKeyUp={(event) => event.stopPropagation()}
+      onKeyPress={(event) => event.stopPropagation()}
+    >
+      {/* Stays after closing, so a message half written is still there. */}
+      {open !== undefined && (
+        <ChatWindow
+          open={open}
+          bot={bot}
+          session={session}
+          api={api}
+          texts={texts}
+          onClose={close}
+        />
+      )}
+      <button
+        ref={bubble}
+        type="button"
+        class="bubble"
+        aria-label={open ? texts.closeChat : texts.openChat}
+        aria-expanded={open === true}
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name={open ? 'close' : 'chat'} />
+      </button>
+    </div>
+  );
+}
+
+function ChatWindow({
+  open,
+  bot,
+  session,
+  api,
+  texts,
+  onClose,
+}: {
+  open: boolean;
+  bot: PublicBot;
+  session: ChatSession;
+  api: Api;
+  texts: Texts;
+  onClose: () => void;
+}) {
+  const messages = useStore(session);
+  const list = useRef<HTMLDivElement>(null);
+  const followEnd = useRef(true);
+
+  // Follows the answer, unless the reader has scrolled up.
+  const scrollToEnd = () => {
+    const element = list.current;
+    if (element && followEnd.current) element.scrollTop = element.scrollHeight;
+  };
+  useLayoutEffect(scrollToEnd, [messages, open]);
+
+  // A picture takes its place only once it has loaded.
+  useEffect(() => {
+    const element = list.current;
+    element?.addEventListener('load', scrollToEnd, true);
+    return () => element?.removeEventListener('load', scrollToEnd, true);
+  }, []);
+
+  return (
+    <div class="window" role="dialog" aria-label={bot.name} hidden={!open}>
+      <header>
+        <h2>{bot.name}</h2>
+        {messages.length > 0 && (
+          <button
+            type="button"
+            aria-label={texts.clear}
+            title={texts.clear}
+            onClick={() => session.clear()}
+          >
+            <Icon name="restart" />
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label={texts.closeChat}
+          title={texts.closeChat}
+          onClick={onClose}
+        >
+          <Icon name="close" />
+        </button>
+      </header>
+      <div
+        ref={list}
+        class="messages"
+        role="log"
+        aria-label={texts.messages}
+        // Scrolling by keyboard needs the list to take focus.
+        tabIndex={0}
+        onScroll={({ currentTarget: e }) => {
+          if (!open) return;
+          followEnd.current =
+            e.scrollHeight - e.scrollTop - e.clientHeight < 48;
+        }}
+      >
+        <Message
+          texts={texts}
+          message={{
+            id: 'welcome',
+            role: 'assistant',
+            content: bot.welcomeMessage,
+          }}
+        />
+        {messages.map((message, i) => (
+          <Message
+            key={message.id}
+            texts={texts}
+            message={message}
+            onRetry={
+              i === messages.length - 1 ? () => void session.retry() : undefined
+            }
+          />
+        ))}
+      </div>
+      <ChatInput
+        open={open}
+        api={api}
+        texts={texts}
+        streaming={session.streaming}
+        onStop={() => session.stop()}
+        onSend={(text, image) => {
+          followEnd.current = true;
+          void session.send(text, image);
+        }}
+      />
+    </div>
+  );
+}

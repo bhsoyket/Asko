@@ -1,9 +1,5 @@
-import {
-  MicrophoneError,
-  recordSpeech,
-  type SpeechRecording,
-} from '@asko/shared';
-import { useEffect, useRef, useState } from 'react';
+import { type Bot, Dictation, isBangla } from '@asko/shared';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { api, ApiError } from './api';
 
 const ERRORS = {
@@ -15,69 +11,42 @@ const ERRORS = {
 };
 
 /** Speech to text for the message box. `onText` gets what was said. */
-export function useDictation(botId: string, onText: (text: string) => void) {
-  const [state, setState] = useState<'idle' | 'recording' | 'writing'>('idle');
-  const [seconds, setSeconds] = useState(0);
-  const [error, setError] = useState<string>();
-  const recording = useRef<SpeechRecording>(null);
-  const request = useRef<AbortController>(null);
-
-  useEffect(
-    () => () => {
-      request.current?.abort();
-      recording.current?.cancel();
-    },
-    [],
-  );
-
+export function useDictation(bot: Bot, onText: (text: string) => void) {
+  const latest = useRef(onText);
   useEffect(() => {
-    if (state !== 'recording') return undefined;
-    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => clearInterval(timer);
-  }, [state]);
+    latest.current = onText;
+  });
+  const [dictation] = useState(
+    () =>
+      new Dictation({
+        language: isBangla(bot.welcomeMessage) ? 'bn-BD' : 'en-US',
+        transcribe: (audio, signal) =>
+          api.transcribe({ botId: bot.id, audio }, signal),
+        onText: (text) => latest.current(text),
+        describeError: (problem, cause) =>
+          cause instanceof ApiError ? cause.message : ERRORS[problem],
+      }),
+  );
+  const state = useSyncExternalStore(
+    dictation.subscribe,
+    dictation.get,
+    dictation.get,
+  );
+  useEffect(() => () => dictation.cancel(), [dictation]);
 
-  async function start() {
-    if (request.current) return;
-    const controller = new AbortController();
-    request.current = controller;
-    setError(undefined);
-    setSeconds(0);
-    try {
-      const current = await recordSpeech();
-      recording.current = current;
-      // Cancelled while the browser was asking for permission.
-      if (controller.signal.aborted) current.cancel();
-      else setState('recording');
-      const audio = await current.audio;
-      if (audio === undefined) return;
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (state.phase !== 'recording') return undefined;
+    const started = Date.now();
+    const timer = setInterval(
+      () => setSeconds(Math.floor((Date.now() - started) / 1000)),
+      250,
+    );
+    return () => {
+      clearInterval(timer);
+      setSeconds(0);
+    };
+  }, [state.phase]);
 
-      setState('writing');
-      const text = await api.transcribe({ botId, audio }, controller.signal);
-      if (text) onText(text);
-      else setError(ERRORS.silent);
-    } catch (cause) {
-      if (controller.signal.aborted) return;
-      if (cause instanceof MicrophoneError) setError(ERRORS[cause.reason]);
-      else setError(cause instanceof ApiError ? cause.message : ERRORS.failed);
-    } finally {
-      if (request.current === controller) {
-        request.current = null;
-        recording.current = null;
-        setState('idle');
-      }
-    }
-  }
-
-  return {
-    state,
-    error,
-    seconds,
-    start: () => void start(),
-    stop: () => recording.current?.stop(),
-    cancel: () => {
-      request.current?.abort();
-      recording.current?.cancel();
-    },
-    dismissError: () => setError(undefined),
-  };
+  return { dictation, ...state, seconds };
 }

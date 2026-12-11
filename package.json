@@ -7,9 +7,10 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "pnpm build:shared && pnpm -r --parallel dev",
+    "dev": "pnpm build:shared && pnpm build:widget && pnpm -r --parallel dev",
     "build": "pnpm -r build",
     "build:shared": "pnpm --filter @asko/shared build",
+    "build:widget": "pnpm --filter @asko/widget build",
     "db:generate": "pnpm build:shared && pnpm --filter @asko/api db:generate",
     "db:migrate": "pnpm build:shared && pnpm --filter @asko/api db:migrate",
     "typecheck": "pnpm build:shared && pnpm -r typecheck",

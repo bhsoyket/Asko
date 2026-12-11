@@ -6,6 +6,7 @@ import { ConfigModule } from './config/config.module.js';
 import { DbModule } from './db/db.module.js';
 import { HealthController } from './health/health.controller.js';
 import { SourcesModule } from './sources/sources.module.js';
+import { WidgetController } from './widget/widget.controller.js';
 
 @Module({
   imports: [
@@ -16,6 +17,6 @@ import { SourcesModule } from './sources/sources.module.js';
     SourcesModule,
     ChatModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, WidgetController],
 })
 export class AppModule {}

@@ -364,6 +364,9 @@ importers:
 
   apps/widget:
     dependencies:
+      '@asko/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       preact:
         specifier: ^11.3.0
         version: 11.3.0

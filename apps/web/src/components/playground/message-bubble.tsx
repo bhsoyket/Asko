@@ -1,5 +1,5 @@
-import { chatImageUrl, type UiMessage } from '@/lib/use-chat';
-import { textColorOn } from '@/lib/color';
+import { chatImageUrl } from '@/lib/use-chat';
+import { type SessionMessage, textColorOn } from '@asko/shared';
 import { Alert } from '../ui/alert';
 import { Button } from '../ui/button';
 import { Markdown } from './markdown';
@@ -9,7 +9,7 @@ export function MessageBubble({
   themeColor,
   onRetry,
 }: {
-  message: UiMessage;
+  message: SessionMessage;
   themeColor: string;
   onRetry?: (() => void) | undefined;
 }) {

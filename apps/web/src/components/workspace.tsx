@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useBot } from '@/lib/queries';
+import { EmbedCode } from './embed-code';
 import { Playground } from './playground/playground';
 import { SettingsForm } from './settings-form';
 import { SourcesPanel } from './sources/sources-panel';
@@ -11,6 +12,7 @@ import { Button } from './ui/button';
 const tabs = [
   { id: 'sources', label: 'Sources' },
   { id: 'settings', label: 'Bot settings' },
+  { id: 'embed', label: 'Embed code' },
 ] as const;
 type TabId = (typeof tabs)[number]['id'];
 
@@ -60,7 +62,7 @@ export function Workspace() {
               </button>
             ))}
           </div>
-          {/* Both panels stay mounted, so unsaved settings survive a tab change. */}
+          {/* All panels stay mounted, so unsaved settings survive a tab change. */}
           <Panel id="sources" active={tab}>
             <SourcesPanel />
           </Panel>
@@ -72,6 +74,9 @@ export function Workspace() {
                 {bot.error ? bot.error.message : 'Loading settings…'}
               </p>
             )}
+          </Panel>
+          <Panel id="embed" active={tab}>
+            <EmbedCode />
           </Panel>
         </section>
         <div className="h-[80dvh] min-h-0 min-w-0 lg:h-auto">
