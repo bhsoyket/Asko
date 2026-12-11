@@ -153,6 +153,7 @@ describe('accounts', () => {
     ][] => [
       ['get', bot],
       ['patch', bot],
+      ['delete', bot],
       ['get', `${bot}/sources`],
       ['post', `${bot}/sources/files`],
       ['post', `${bot}/sources/text`],
@@ -179,6 +180,7 @@ describe('accounts', () => {
     it('needs a login for everything in the dashboard', async () => {
       for (const [method, path] of [
         ['get', '/api/bots'] as const,
+        ['post', '/api/bots'] as const,
         ...routes(),
       ]) {
         const client = api();

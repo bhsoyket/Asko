@@ -1,16 +1,17 @@
 'use client';
 
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, ExternalLink } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { API_URL } from '@/lib/config';
+import { embedCode } from '@/lib/embed-code';
 import { useCurrentBot } from '@/lib/queries';
-import { Button } from './ui/button';
+import { Button, buttonClass } from './ui/button';
 
 const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)\b/.test(API_URL);
 
 export function EmbedCode() {
   const { id } = useCurrentBot();
-  const code = `<script src="${API_URL}/asko-widget.js" data-bot-id="${id}" async></script>`;
+  const code = embedCode(id);
   const [copied, setCopied] = useState(false);
   const block = useRef<HTMLElement>(null);
 
@@ -49,6 +50,22 @@ export function EmbedCode() {
         <span role="status" className="sr-only">
           {copied && 'Copied'}
         </span>
+      </div>
+      <div className="border-t border-slate-200 pt-4">
+        <h2 className="font-semibold">See it on a website</h2>
+        <p className="mb-3 text-slate-600">
+          Opens a sample website with this code in it, so you can try the real
+          chat the way your visitors will see it.
+        </p>
+        <a
+          href={`/bots/${id}/demo`}
+          target="_blank"
+          className={buttonClass('primary')}
+        >
+          <ExternalLink className="size-4" aria-hidden />
+          Open demo
+          <span className="sr-only">(opens in a new tab)</span>
+        </a>
       </div>
       <p className="text-sm text-slate-600">
         The bot&apos;s name, colour and welcome message come from Bot settings.

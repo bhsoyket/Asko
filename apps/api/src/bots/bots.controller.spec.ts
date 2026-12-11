@@ -1,4 +1,4 @@
-import { botSchema, DEFAULT_BOT_ID } from '@asko/shared';
+import { botSchema, botSummarySchema, DEFAULT_BOT_ID } from '@asko/shared';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -6,7 +6,9 @@ import { createTestApp } from '../../test/create-test-app.js';
 import { clearDatabase, logIn } from '../../test/log-in.js';
 import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
+import { bots, sources } from '../db/schema.js';
 import { seedDefaultBot } from '../db/seed.js';
+import { StorageService } from '../storage/storage.service.js';
 
 const url = `/api/bots/${DEFAULT_BOT_ID}`;
 
@@ -27,6 +29,19 @@ describe('bots API', () => {
   });
 
   afterAll(() => app.close());
+
+  async function addSource(botId: string, name: string): Promise<string> {
+    const storageKey = `${botId}/${name}`;
+    await app.get(StorageService).put(storageKey, Buffer.from(name));
+    await db.insert(sources).values({
+      botId,
+      fileName: `${name}.txt`,
+      sourceType: 'text',
+      storageKey,
+      status: 'ready',
+    });
+    return storageKey;
+  }
 
   it('returns the seeded bot', async () => {
     const res = await owner.get(url).expect(200);
@@ -49,6 +64,51 @@ describe('bots API', () => {
     await seedDefaultBot(db);
     const res = await owner.get(url);
     expect(res.body.name).toBe('Edited');
+  });
+
+  it('creates a bot and lists it with its number of sources', async () => {
+    const created = await owner
+      .post('/api/bots')
+      .send({ name: '  দ্বিতীয় দোকান ' })
+      .expect(201);
+    const { id } = botSchema.parse(created.body);
+    await addSource(id, 'one');
+    await addSource(id, 'two');
+
+    const list = async (client: typeof owner) =>
+      botSummarySchema
+        .array()
+        .parse((await client.get('/api/bots')).body)
+        .map((bot) => [bot.name, bot.sourceCount]);
+    expect(await list(owner)).toEqual([
+      ['Asko Assistant', 0],
+      ['দ্বিতীয় দোকান', 2],
+    ]);
+    const other = await logIn(app, 'other@shop.test');
+    expect(await list(other)).toEqual([['Asko Assistant', 0]]);
+    await owner.post('/api/bots').send({ name: ' ' }).expect(400);
+  });
+
+  it('deletes a bot with its sources and files, and no other bot', async () => {
+    const created = await owner.post('/api/bots').send({ name: 'Old shop' });
+    const oldKey = await addSource(created.body.id, 'old');
+    const keptKey = await addSource(DEFAULT_BOT_ID, 'kept');
+
+    await owner.delete(`/api/bots/${created.body.id}`).expect(204);
+
+    expect(await db.select({ id: bots.id }).from(bots)).toEqual([
+      { id: DEFAULT_BOT_ID },
+    ]);
+    expect(await db.select().from(sources)).toHaveLength(1);
+    const storage = app.get(StorageService);
+    expect(await storage.find(oldKey)).toBeUndefined();
+    expect(await storage.find(keptKey)).toBeDefined();
+  });
+
+  it('does not bring a deleted default bot back for the next account', async () => {
+    await owner.delete(url).expect(204);
+    await seedDefaultBot(db);
+    expect(await db.select().from(bots)).toEqual([]);
   });
 
   it.each([

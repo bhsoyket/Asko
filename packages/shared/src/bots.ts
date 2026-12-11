@@ -15,6 +15,12 @@ export const botSchema = z.object({
 });
 export type Bot = z.infer<typeof botSchema>;
 
+/** A bot in the list of the user's own bots. */
+export const botSummarySchema = botSchema.extend({
+  sourceCount: z.int().nonnegative(),
+});
+export type BotSummary = z.infer<typeof botSummarySchema>;
+
 /** What the widget may see. Anyone can read this, so the system prompt stays out. */
 export const publicBotSchema = botSchema.pick({
   id: true,
@@ -24,9 +30,14 @@ export const publicBotSchema = botSchema.pick({
 });
 export type PublicBot = z.infer<typeof publicBotSchema>;
 
+const botNameSchema = z.string().trim().min(1).max(100);
+
+export const createBotSchema = z.strictObject({ name: botNameSchema });
+export type CreateBot = z.infer<typeof createBotSchema>;
+
 export const updateBotSchema = z
   .strictObject({
-    name: z.string().trim().min(1).max(100),
+    name: botNameSchema,
     systemPrompt: z.string().trim().min(1).max(10_000),
     // The widget puts this into CSS, so only a plain hex colour is accepted.
     themeColor: z

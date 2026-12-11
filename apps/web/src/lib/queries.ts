@@ -1,4 +1,4 @@
-import type { Bot, Login, User } from '@asko/shared';
+import type { Bot, BotSummary, CreateBot, Login, User } from '@asko/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext } from 'react';
 import { api } from './api';
@@ -7,7 +7,7 @@ export const sessionKey = ['session'];
 const botsKey = ['bots'];
 const sourcesKey = (botId: string) => ['sources', botId];
 
-/** The bot that the dashboard shows. A bot switcher would change it. */
+/** The bot whose page is open. */
 export const CurrentBot = createContext<Bot | undefined>(undefined);
 
 export function useCurrentBot(): Bot {
@@ -55,6 +55,31 @@ export function useBots() {
   return useQuery({ queryKey: botsKey, queryFn: () => api.listBots() });
 }
 
+export function useCreateBot() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreateBot) => api.createBot(body),
+    onSuccess: (bot) =>
+      client.setQueryData<BotSummary[]>(botsKey, (bots) => [
+        ...(bots ?? []),
+        { ...bot, sourceCount: 0 },
+      ]),
+  });
+}
+
+/** The page of a bot that is gone from the list goes back to the list by itself. */
+export function useDeleteBot() {
+  const client = useQueryClient();
+  const { id } = useCurrentBot();
+  return useMutation({
+    mutationFn: () => api.deleteBot(id),
+    onSuccess: () =>
+      client.setQueryData<BotSummary[]>(botsKey, (bots) =>
+        bots?.filter((bot) => bot.id !== id),
+      ),
+  });
+}
+
 export function useUpdateBot() {
   const client = useQueryClient();
   const { id } = useCurrentBot();
@@ -62,8 +87,8 @@ export function useUpdateBot() {
     mutationFn: (changes: Parameters<typeof api.updateBot>[1]) =>
       api.updateBot(id, changes),
     onSuccess: (bot) =>
-      client.setQueryData<Bot[]>(botsKey, (bots) =>
-        bots?.map((b) => (b.id === bot.id ? bot : b)),
+      client.setQueryData<BotSummary[]>(botsKey, (bots) =>
+        bots?.map((b) => (b.id === bot.id ? { ...b, ...bot } : b)),
       ),
   });
 }

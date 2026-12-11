@@ -1,21 +1,47 @@
-import type { Bot, PublicBot, UpdateBot } from '@asko/shared';
+import type {
+  Bot,
+  BotSummary,
+  CreateBot,
+  PublicBot,
+  UpdateBot,
+} from '@asko/shared';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { asc, eq } from 'drizzle-orm';
+import { asc, count, eq } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
-import { bots } from '../db/schema.js';
+import { bots, sources } from '../db/schema.js';
+import { StorageService } from '../storage/storage.service.js';
+
+/** Does not name Asko, unlike the default: the owner has given the bot a name. */
+const WELCOME_MESSAGE = 'হ্যালো! কীভাবে আপনাকে সাহায্য করতে পারি?';
 
 @Injectable()
 export class BotsService {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly storage: StorageService,
+  ) {}
 
-  async list(ownerId: string): Promise<Bot[]> {
+  async list(ownerId: string): Promise<BotSummary[]> {
     const rows = await this.db
-      .select()
+      .select({ bot: bots, sourceCount: count(sources.id) })
       .from(bots)
+      .leftJoin(sources, eq(sources.botId, bots.id))
       .where(eq(bots.ownerId, ownerId))
+      .groupBy(bots.id)
       .orderBy(asc(bots.createdAt), asc(bots.id));
-    return rows.map(toBot);
+    return rows.map(({ bot, sourceCount }) => ({
+      ...toBot(bot),
+      sourceCount,
+    }));
+  }
+
+  async create(ownerId: string, { name }: CreateBot): Promise<Bot> {
+    const [row] = await this.db
+      .insert(bots)
+      .values({ ownerId, name, welcomeMessage: WELCOME_MESSAGE })
+      .returning();
+    return toBot(row);
   }
 
   async get(id: string): Promise<Bot> {
@@ -35,6 +61,19 @@ export class BotsService {
       .where(eq(bots.id, id))
       .returning();
     return toBot(row);
+  }
+
+  /** Takes its sources, chunks and files with it. */
+  async remove(id: string): Promise<void> {
+    const files = await this.db.transaction(async (tx) => {
+      const deleted = await tx
+        .delete(sources)
+        .where(eq(sources.botId, id))
+        .returning({ storageKey: sources.storageKey });
+      await tx.delete(bots).where(eq(bots.id, id));
+      return deleted;
+    });
+    for (const { storageKey } of files) await this.storage.delete(storageKey);
   }
 }
 

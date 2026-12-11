@@ -17,6 +17,7 @@ import {
   knowledgeChunks,
   sources,
 } from '../db/schema.js';
+import { clearDatabase } from '../../test/log-in.js';
 import { seedDefaultBot } from '../db/seed.js';
 
 const url = '/api/chat-stream';
@@ -36,7 +37,7 @@ describe('chat stream', () => {
 
   beforeEach(async () => {
     const setup = createDb(testEnv.DATABASE_URL);
-    await setup.delete(bots);
+    await clearDatabase(setup);
     await seedDefaultBot(setup);
     await setup.close();
     ai = new FakeAi();

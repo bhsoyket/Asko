@@ -5,13 +5,14 @@ import { ENV, type Env } from '../config/env.js';
 import { CrawlerService } from '../crawler/crawler.service.js';
 import { ImagesController } from '../images/images.controller.js';
 import { IngestionService } from '../ingestion/ingestion.service.js';
-import { StorageService } from '../storage/storage.service.js';
+import { StorageModule } from '../storage/storage.module.js';
 import { SourcesController } from './sources.controller.js';
 import { SourcesService } from './sources.service.js';
 
 @Module({
   imports: [
     BotsModule,
+    StorageModule,
     MulterModule.registerAsync({
       inject: [ENV],
       useFactory: (env: Env) => ({
@@ -22,6 +23,6 @@ import { SourcesService } from './sources.service.js';
     }),
   ],
   controllers: [SourcesController, ImagesController],
-  providers: [SourcesService, IngestionService, StorageService, CrawlerService],
+  providers: [SourcesService, IngestionService, CrawlerService],
 })
 export class SourcesModule {}

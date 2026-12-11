@@ -1,10 +1,11 @@
 'use client';
 
-import { type Bot, textColorOn } from '@asko/shared';
+import type { Bot } from '@asko/shared';
 import { RotateCcw } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
 import { useOnline, useSources } from '@/lib/queries';
 import { useChat } from '@/lib/use-chat';
+import { BotAvatar } from '../bot-avatar';
 import { Button } from '../ui/button';
 import { ChatInput } from './chat-input';
 import { MessageBubble } from './message-bubble';
@@ -32,16 +33,7 @@ export function Playground({ bot }: { bot: Bot }) {
       className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white"
     >
       <header className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
-        <span
-          aria-hidden
-          className="grid size-10 shrink-0 place-items-center rounded-full text-lg font-semibold"
-          style={{
-            background: bot.themeColor,
-            color: textColorOn(bot.themeColor),
-          }}
-        >
-          {[...new Intl.Segmenter('bn').segment(bot.name)][0]?.segment}
-        </span>
+        <BotAvatar bot={bot} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-semibold">{bot.name}</h2>
           <p className="flex items-center gap-1.5 text-sm text-slate-600">

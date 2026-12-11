@@ -1,7 +1,10 @@
 import {
   type Bot,
   botSchema,
+  type BotSummary,
+  botSummarySchema,
   type ChatRequest,
+  type CreateBot,
   type CreateTextSource,
   type CreateUrlSource,
   healthResponseSchema,
@@ -101,12 +104,20 @@ export const api = {
   async logOut(): Promise<void> {
     await request('/auth/logout', { method: 'POST' });
   },
-  async listBots(): Promise<Bot[]> {
-    return botSchema.array().parse(await (await request('/bots')).json());
+  async listBots(): Promise<BotSummary[]> {
+    const res = await request('/bots');
+    return botSummarySchema.array().parse(await res.json());
+  },
+  async createBot(body: CreateBot): Promise<Bot> {
+    const res = await request('/bots', json('POST', body));
+    return botSchema.parse(await res.json());
   },
   async updateBot(botId: string, changes: UpdateBot): Promise<Bot> {
     const res = await request(`/bots/${botId}`, json('PATCH', changes));
     return botSchema.parse(await res.json());
+  },
+  async deleteBot(botId: string): Promise<void> {
+    await request(`/bots/${botId}`, { method: 'DELETE' });
   },
   async listSources(botId: string): Promise<Source[]> {
     const res = await request(`/bots/${botId}/sources`);

@@ -1,12 +1,15 @@
 'use client';
 
+import { ChevronLeft } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
-import { useCurrentBot, useLogOut } from '@/lib/queries';
+import { useCurrentBot } from '@/lib/queries';
+import { DeleteBot } from './delete-bot';
 import { EmbedCode } from './embed-code';
 import { Playground } from './playground/playground';
 import { SettingsForm } from './settings-form';
 import { SourcesPanel } from './sources/sources-panel';
-import { Button } from './ui/button';
+import { TopBar } from './top-bar';
 
 const tabs = [
   { id: 'sources', label: 'Sources' },
@@ -17,7 +20,6 @@ type TabId = (typeof tabs)[number]['id'];
 
 export function Workspace({ email }: { email: string }) {
   const bot = useCurrentBot();
-  const logOut = useLogOut();
   const [tab, setTab] = useState<TabId>('sources');
 
   function moveFocus(event: React.KeyboardEvent, index: number) {
@@ -30,20 +32,16 @@ export function Workspace({ email }: { email: string }) {
 
   return (
     <div className="flex min-h-dvh flex-col lg:h-dvh">
-      <header className="flex items-center gap-3 px-4 pt-3 pb-2 lg:px-6">
-        <h1 className="text-xl font-semibold tracking-tight">Asko</h1>
-        <p className="min-w-0 flex-1 truncate text-slate-600">{bot.name}</p>
-        <p className="hidden truncate text-sm text-slate-600 sm:block">
-          {email}
-        </p>
-        <Button
-          variant="ghost"
-          disabled={logOut.isPending}
-          onClick={() => logOut.mutate()}
+      <TopBar email={email}>
+        <Link
+          href="/"
+          className="flex min-h-9 shrink-0 items-center gap-1 rounded-lg pr-2 text-sm font-medium text-blue-800 hover:bg-slate-200"
         >
-          Log out
-        </Button>
-      </header>
+          <ChevronLeft className="size-4" aria-hidden />
+          All bots
+        </Link>
+        <h1 className="truncate font-medium text-slate-700">{bot.name}</h1>
+      </TopBar>
       <main className="grid min-h-0 flex-1 gap-4 px-4 pb-4 lg:grid-cols-[45fr_55fr] lg:px-6 lg:pb-6">
         <section className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <div
@@ -78,6 +76,7 @@ export function Workspace({ email }: { email: string }) {
           </Panel>
           <Panel id="settings" active={tab}>
             <SettingsForm bot={bot} />
+            <DeleteBot bot={bot} />
           </Panel>
           <Panel id="embed" active={tab}>
             <EmbedCode />

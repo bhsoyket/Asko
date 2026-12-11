@@ -8,16 +8,23 @@ const variants = {
   ghost: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
 };
 
-export function Button({
-  variant = 'secondary',
+/** For a link that looks like a button. */
+export const buttonClass = (
+  variant: keyof typeof variants = 'secondary',
   className = '',
+) =>
+  `inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${className}`;
+
+export function Button({
+  variant,
+  className,
   ...props
 }: ComponentProps<'button'> & { variant?: keyof typeof variants }) {
   return (
     <button
       type="button"
       {...props}
-      className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${className}`}
+      className={buttonClass(variant, className)}
     />
   );
 }

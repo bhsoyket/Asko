@@ -7,6 +7,7 @@ import { FakeAi } from '../../test/fake-ai.js';
 import { testEnv } from '../../test/test-env.js';
 import { RateLimitError } from '../ai/retry.js';
 import { createDb } from '../db/client.js';
+import { clearDatabase } from '../../test/log-in.js';
 import { seedDefaultBot } from '../db/seed.js';
 
 /** The start of an Ogg file with Opus audio, as Firefox records it. */
@@ -23,6 +24,7 @@ describe('transcribe', () => {
 
   beforeEach(async () => {
     const db = createDb(testEnv.DATABASE_URL);
+    await clearDatabase(db);
     await seedDefaultBot(db);
     await db.close();
     ai = new FakeAi();
