@@ -11,6 +11,13 @@ export const SOURCE_TYPES = [
 ] as const;
 export type SourceType = (typeof SOURCE_TYPES)[number];
 
+/** Files that can be uploaded now. The content is checked as well. */
+export const UPLOAD_TYPES: Readonly<Record<string, SourceType>> = {
+  '.pdf': 'pdf',
+  '.docx': 'docx',
+  '.txt': 'text',
+};
+
 export const SOURCE_STATUSES = ['processing', 'ready', 'failed'] as const;
 export type SourceStatus = (typeof SOURCE_STATUSES)[number];
 

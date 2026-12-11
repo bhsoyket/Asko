@@ -1,14 +1,8 @@
 import { extname } from 'node:path';
-import type { SourceType } from '@asko/shared';
+import { type SourceType, UPLOAD_TYPES } from '@asko/shared';
 import { fileTypeFromBuffer } from 'file-type';
 import { decodeText } from './parsers/text.js';
 import { IngestionError } from './ingestion-error.js';
-
-const SUPPORTED: Record<string, SourceType> = {
-  '.pdf': 'pdf',
-  '.docx': 'docx',
-  '.txt': 'text',
-};
 
 /** The extension says what the user meant. The content has to agree with it. */
 export async function detectSourceType(
@@ -16,10 +10,10 @@ export async function detectSourceType(
   data: Buffer,
 ): Promise<SourceType> {
   const extension = extname(fileName).toLowerCase();
-  const type = SUPPORTED[extension];
+  const type = UPLOAD_TYPES[extension];
   if (!type) {
     throw new IngestionError(
-      `This file type is not supported. Use ${Object.keys(SUPPORTED).join(', ')}.`,
+      `This file type is not supported. Use ${Object.keys(UPLOAD_TYPES).join(', ')}.`,
     );
   }
   if (data.length === 0) throw new IngestionError('The file is empty.');
