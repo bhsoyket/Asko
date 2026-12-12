@@ -12,3 +12,10 @@ uploads/
 .claude/settings.local.json
 CLAUDE.local.md
 next-env.d.ts
+
+# Notes and instructions that stay on this computer
+CLAUDE.md
+AGENTS.md
+.claude/
+docs/
+/*.docx

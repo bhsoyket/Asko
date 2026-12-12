@@ -1,4 +1,4 @@
-// How good are search and answers on a test shop? See docs/evaluation.md.
+// How good are search and answers on a test shop? Uses the real Gemini API.
 //   pnpm eval search                       only embeddings
 //   pnpm eval answers [--repeat 2] [--only 'text|other text']
 import { parseArgs } from 'node:util';

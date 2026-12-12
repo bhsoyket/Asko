@@ -214,7 +214,7 @@ export class IngestionService
     if (other) {
       throw new Error(
         `GEMINI_EMBEDDING_MODEL is ${model}, but the database has chunks from ${other.model}. ` +
-          'See "Embedding মডেল বদলানো" in docs/architecture.md.',
+          'See "Changing the embedding model" in README.md.',
       );
     }
   }

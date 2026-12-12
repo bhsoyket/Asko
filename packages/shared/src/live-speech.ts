@@ -183,7 +183,7 @@ const isAndroid = () => /Android/i.test(navigator.userAgent);
 /**
  * The text of the recogniser that heard its own language. The other one drops most
  * words, or writes ones that only sound alike: "Lal Sarita Dam Koto". Found with 24
- * recorded sentences, see docs/decisions.md.
+ * recorded sentences.
  */
 export function spokenText(
   bangla: Heard,

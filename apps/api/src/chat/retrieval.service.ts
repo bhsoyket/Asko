@@ -21,8 +21,8 @@ const MAX_CODES = 5;
 const MAX_PHOTO_NAMES = 2;
 const MAX_CHUNKS_PER_NAME = 3;
 /**
- * No limit separates useful chunks (0.63 and up) from useless ones (up to 0.71), see
- * docs/evaluation.md. So this one only keeps out what has nothing to do with the
+ * No limit separates useful chunks (0.63 and up) from useless ones (up to 0.71), as
+ * `pnpm eval search` showed. So this one only keeps out what has nothing to do with the
  * question. The prompt handles a weak match, but nothing brings back a dropped chunk.
  */
 const MIN_SIMILARITY = 0.5;
