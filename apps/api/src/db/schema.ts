@@ -73,6 +73,22 @@ export const emailTokens = pgTable(
   ],
 );
 
+/** Where the chat of a bot is used. Only the website, nothing about the visitor. */
+export const botSites = pgTable(
+  'bot_sites',
+  {
+    botId: uuid('bot_id')
+      .notNull()
+      .references(() => bots.id, { onDelete: 'cascade' }),
+    /** Empty when the request named no website. */
+    host: varchar('host', { length: 253 }).notNull(),
+    messages: integer('messages').notNull().default(0),
+    lastMessageAt: timestamp('last_message_at', { withTimezone: true }),
+    refusedAt: timestamp('refused_at', { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.botId, t.host] })],
+);
+
 /** One row for each month in which an account used something. */
 export const usage = pgTable(
   'usage',

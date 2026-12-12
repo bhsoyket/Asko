@@ -11,7 +11,6 @@ import {
   HttpException,
   Headers,
   HttpStatus,
-  Inject,
   Ip,
   Post,
   Res,
@@ -22,9 +21,8 @@ import type { z } from 'zod';
 import { AiService } from '../ai/ai.service.js';
 import { RateLimitError } from '../ai/retry.js';
 import { Public } from '../auth/auth.guard.js';
-import { assertAllowedSite } from '../bots/allowed-site.js';
 import { BotsService } from '../bots/bots.service.js';
-import { ENV, type Env } from '../config/env.js';
+import { SiteGuard } from '../bots/site-guard.js';
 import { VisitorLimiter } from '../limits/visitor-limiter.js';
 import { UsageService } from '../usage/usage.service.js';
 
@@ -47,7 +45,7 @@ export class TranscribeController {
     private readonly ai: AiService,
     private readonly visitors: VisitorLimiter,
     private readonly usage: UsageService,
-    @Inject(ENV) private readonly env: Env,
+    private readonly sites: SiteGuard,
   ) {}
 
   @Post()
@@ -59,13 +57,14 @@ export class TranscribeController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<z.infer<typeof transcribeResponseSchema>> {
     const bot = await this.bots.get(request.botId);
-    assertAllowedSite(bot, origin, this.env);
+    await this.sites.check(bot, origin);
     this.visitors.check(ip, request.botId);
     const audio = Buffer.from(request.audio, 'base64');
     const type = AUDIO_TYPES[(await fileTypeFromBuffer(audio))?.ext ?? ''];
     if (!type) throw new BadRequestException('This is not a voice recording.');
 
     const giveBack = await this.usage.take(request.botId, 'messages');
+    await this.sites.countMessage(bot.id, origin);
     const abort = new AbortController();
     res.on('close', () => abort.abort());
     try {

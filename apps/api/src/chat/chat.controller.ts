@@ -10,16 +10,14 @@ import {
   Body,
   Controller,
   Headers,
-  Inject,
   Ip,
   Post,
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { Public } from '../auth/auth.guard.js';
-import { assertAllowedSite } from '../bots/allowed-site.js';
 import { BotsService } from '../bots/bots.service.js';
-import { ENV, type Env } from '../config/env.js';
+import { SiteGuard } from '../bots/site-guard.js';
 import { normalizeImage } from '../images/normalize-image.js';
 import { IngestionError } from '../ingestion/ingestion-error.js';
 import { VisitorLimiter } from '../limits/visitor-limiter.js';
@@ -36,7 +34,7 @@ export class ChatController {
     private readonly chat: ChatService,
     private readonly visitors: VisitorLimiter,
     private readonly usage: UsageService,
-    @Inject(ENV) private readonly env: Env,
+    private readonly sites: SiteGuard,
   ) {}
 
   @Post()
@@ -48,10 +46,11 @@ export class ChatController {
   ): Promise<void> {
     // Before the headers go out, so a refusal still has a normal status.
     const bot = await this.bots.get(request.botId);
-    assertAllowedSite(bot, origin, this.env);
+    await this.sites.check(bot, origin);
     this.visitors.check(ip, bot.id);
     const image = request.image && (await readImage(request.image));
     const giveBack = await this.usage.take(bot.id, 'messages');
+    await this.sites.countMessage(bot.id, origin);
 
     const abort = new AbortController();
     // A visitor who closes the chat should not keep Gemini writing.

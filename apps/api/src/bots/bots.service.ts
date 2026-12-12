@@ -16,7 +16,6 @@ import { ENV, type Env } from '../config/env.js';
 import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { bots, sources, users } from '../db/schema.js';
-import { assertAllowedSite } from './allowed-site.js';
 import { StorageService } from '../storage/storage.service.js';
 
 /** Does not name Asko, unlike the default: the owner has given the bot a name. */
@@ -68,10 +67,8 @@ export class BotsService {
     return toBot(row);
   }
 
-  async getPublic(id: string, origin?: string): Promise<PublicBot> {
-    const bot = await this.get(id);
-    assertAllowedSite(bot, origin, this.env);
-    const { name, themeColor, welcomeMessage } = bot;
+  async getPublic(id: string): Promise<PublicBot> {
+    const { name, themeColor, welcomeMessage } = await this.get(id);
     return { id, name, themeColor, welcomeMessage };
   }
 

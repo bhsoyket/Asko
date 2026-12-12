@@ -81,6 +81,14 @@ export function useBots() {
 }
 
 /** Visitors use messages all the time, so it is read again on every visit. */
+export function useBotSites() {
+  const { id } = useCurrentBot();
+  return useQuery({
+    queryKey: ['sites', id],
+    queryFn: () => api.listSites(id),
+  });
+}
+
 export function useUsage() {
   return useQuery({ queryKey: ['usage'], queryFn: () => api.usage() });
 }

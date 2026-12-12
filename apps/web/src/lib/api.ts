@@ -1,6 +1,8 @@
 import {
   type Bot,
   botSchema,
+  type BotSite,
+  botSiteSchema,
   type BotSummary,
   botSummarySchema,
   type ChatRequest,
@@ -135,6 +137,10 @@ export const api = {
   async updateBot(botId: string, changes: UpdateBot): Promise<Bot> {
     const res = await request(`/bots/${botId}`, json('PATCH', changes));
     return botSchema.parse(await res.json());
+  },
+  async listSites(botId: string): Promise<BotSite[]> {
+    const res = await request(`/bots/${botId}/sites`);
+    return botSiteSchema.array().parse(await res.json());
   },
   async deleteBot(botId: string): Promise<void> {
     await request(`/bots/${botId}`, { method: 'DELETE' });

@@ -37,6 +37,17 @@ const botNameSchema = z.string().trim().min(1).max(100);
 export const createBotSchema = z.strictObject({ name: botNameSchema });
 export type CreateBot = z.infer<typeof createBotSchema>;
 
+/** A website where the chat was used or tried. */
+export const botSiteSchema = z.object({
+  /** Empty for requests that named no website, such as from an app or a script. */
+  host: z.string(),
+  messages: z.int().nonnegative(),
+  lastMessageAt: z.iso.datetime().nullable(),
+  /** The last time the list of websites stopped it. */
+  refusedAt: z.iso.datetime().nullable(),
+});
+export type BotSite = z.infer<typeof botSiteSchema>;
+
 export const MAX_ALLOWED_SITES = 20;
 
 /** "https://www.shop.com/about" and "shop.com" both become a host name. */

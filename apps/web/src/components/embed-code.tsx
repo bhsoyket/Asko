@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { API_URL } from '@/lib/config';
 import { embedCode } from '@/lib/embed-code';
 import { useCurrentBot } from '@/lib/queries';
+import { BotSites } from './bot-sites';
 import { Button, buttonClass } from './ui/button';
 
 const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)\b/.test(API_URL);
@@ -57,6 +58,7 @@ export function EmbedCode() {
           {copied && 'Copied'}
         </span>
       </div>
+      <BotSites />
       <div className="border-t border-slate-200 pt-4">
         <h2 className="font-semibold">See it on a website</h2>
         <p className="mb-3 text-slate-600">

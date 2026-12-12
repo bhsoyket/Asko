@@ -43,6 +43,13 @@
       "when": 1797015731223,
       "tag": "0005_allowed_sites",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797016548844,
+      "tag": "0006_bot_sites",
+      "breakpoints": true
     }
   ]
 }

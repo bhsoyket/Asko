@@ -1,6 +1,7 @@
 import {
   type Bot,
   botIdSchema,
+  type BotSite,
   type BotSummary,
   type CreateBot,
   createBotSchema,
@@ -22,10 +23,14 @@ import {
 import { Public } from '../auth/auth.guard.js';
 import { CurrentUserId } from '../auth/current-user.js';
 import { BotsService } from './bots.service.js';
+import { SiteGuard } from './site-guard.js';
 
 @Controller('bots')
 export class BotsController {
-  constructor(private readonly service: BotsService) {}
+  constructor(
+    private readonly service: BotsService,
+    private readonly sites: SiteGuard,
+  ) {}
 
   @Get()
   list(@CurrentUserId() userId: string): Promise<BotSummary[]> {
@@ -47,11 +52,19 @@ export class BotsController {
 
   @Public()
   @Get(':botId/public')
-  getPublic(
+  async getPublic(
     @Param('botId', { schema: botIdSchema }) botId: string,
     @Headers('origin') origin?: string,
   ): Promise<PublicBot> {
-    return this.service.getPublic(botId, origin);
+    await this.sites.check(await this.service.get(botId), origin);
+    return this.service.getPublic(botId);
+  }
+
+  @Get(':botId/sites')
+  listSites(
+    @Param('botId', { schema: botIdSchema }) botId: string,
+  ): Promise<BotSite[]> {
+    return this.sites.list(botId);
   }
 
   @Patch(':botId')
