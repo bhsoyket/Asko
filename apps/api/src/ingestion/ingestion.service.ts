@@ -98,7 +98,7 @@ export class IngestionService
     try {
       // Reading a photo or a scanned page costs something too.
       await this.usage.assertLeft(job.botId, 'chunks');
-      const data = await this.storage.get(job.storageKey);
+      const data = await this.storage.get(job.botId, job.storageKey);
       const { fileName, chunks } =
         job.sourceType === 'url'
           ? await this.readWebsite(data)
@@ -114,7 +114,7 @@ export class IngestionService
       const saved = await this.save({ ...job, fileName }, chunks, vectors);
       // Not saved means the source was deleted while it was being processed.
       const unused = saved ? job.previousStorageKey : job.storageKey;
-      if (unused) await this.storage.delete(unused);
+      if (unused) await this.storage.delete(job.botId, unused);
     } catch (error) {
       // On shutdown the database is closing. The next start cleans up instead.
       if (!this.stopping) await this.fail(job, error, giveBack);
@@ -189,7 +189,9 @@ export class IngestionService
         .set({ status: statusAfterFailure, errorMessage: userMessage(error) })
         .where(this.isSource(job));
       // A first upload keeps its file with the failed source until that is deleted.
-      if (job.previousStorageKey) await this.storage.delete(job.storageKey);
+      if (job.previousStorageKey) {
+        await this.storage.delete(job.botId, job.storageKey);
+      }
       await giveBack?.();
     } catch (cleanupError) {
       // The queue has to go on. The next start marks the source as interrupted.

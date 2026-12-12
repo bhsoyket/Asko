@@ -28,7 +28,14 @@ describe('parseEnv', () => {
   });
 
   it('needs a way to send emails on a real server', () => {
-    const server = { ...required, API_PUBLIC_URL: 'https://api.test' };
+    const server = {
+      ...required,
+      API_PUBLIC_URL: 'https://api.test',
+      R2_ENDPOINT: 'https://account.r2.cloudflarestorage.com',
+      R2_BUCKET: 'asko',
+      R2_ACCESS_KEY_ID: 'id',
+      R2_SECRET_ACCESS_KEY: 'secret',
+    };
     expect(() => parseEnv(server)).toThrow(/RESEND_API_KEY/);
     expect(() => parseEnv({ ...server, RESEND_API_KEY: 're_1' })).not.toThrow();
   });

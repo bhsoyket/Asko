@@ -27,6 +27,7 @@ import {
   IngestionService,
 } from '../ingestion/ingestion.service.js';
 import { UsageService } from '../usage/usage.service.js';
+import { storageKey } from '../storage/keys.js';
 import { StorageService } from '../storage/storage.service.js';
 
 export interface UploadedFile {
@@ -75,12 +76,12 @@ export class SourcesService {
   async createFromUrl(botId: string, body: CreateUrlSource): Promise<Source> {
     await this.bots.get(botId);
     await this.usage.assertLeft(botId, 'chunks');
-    const storageKey = `${botId}/${randomUUID()}`;
-    await this.storage.put(storageKey, Buffer.from(JSON.stringify(body)));
+    const key = storageKey(botId, 'files');
+    await this.storage.put(botId, key, Buffer.from(JSON.stringify(body)));
     return this.insert(botId, {
       fileName: websiteName(body.url),
       sourceType: 'url',
-      storageKey,
+      storageKey: key,
       fileUrl: null,
     });
   }
@@ -111,7 +112,7 @@ export class SourcesService {
     const stored = await this.store(botId, file);
     const row = await this.startUpdate(botId, sourceId);
     if (!row) {
-      await this.storage.delete(stored.storageKey);
+      await this.storage.delete(botId, stored.storageKey);
       throw stillProcessing();
     }
     this.ingestion.enqueue({
@@ -132,13 +133,13 @@ export class SourcesService {
     await this.usage.assertLeft(botId, 'chunks');
     const row = await this.startUpdate(botId, sourceId);
     if (!row) throw stillProcessing();
-    const { fileName, storageKey, fileUrl } = row;
+    const { fileName, storageKey: key, fileUrl } = row;
     this.ingestion.enqueue({
       sourceId,
       botId,
       fileName,
       sourceType,
-      storageKey,
+      storageKey: key,
       fileUrl,
     });
     return this.toSource(row);
@@ -168,7 +169,7 @@ export class SourcesService {
       .where(and(eq(sources.id, sourceId), eq(sources.botId, botId)))
       .returning({ storageKey: sources.storageKey });
     if (!row) throw new NotFoundException('Source not found');
-    await this.storage.delete(row.storageKey);
+    await this.storage.delete(botId, row.storageKey);
   }
 
   private async find(botId: string, sourceId: string) {
@@ -186,17 +187,18 @@ export class SourcesService {
       const sourceType = await detectSourceType(fileName, file.buffer);
       const id = randomUUID();
       if (sourceType === 'image') {
-        const storageKey = imageStorageKey(botId, id);
+        const key = imageStorageKey(botId, id);
         await this.storage.put(
-          storageKey,
+          botId,
+          key,
           await normalizeImage(file.buffer, MAX_IMAGE_SIZE),
         );
         const fileUrl = imagePath(botId, id);
-        return { fileName, sourceType, storageKey, fileUrl };
+        return { fileName, sourceType, storageKey: key, fileUrl };
       }
-      const storageKey = `${botId}/${id}`;
-      await this.storage.put(storageKey, file.buffer);
-      return { fileName, sourceType, storageKey, fileUrl: null };
+      const key = storageKey(botId, 'files', id);
+      await this.storage.put(botId, key, file.buffer);
+      return { fileName, sourceType, storageKey: key, fileUrl: null };
     } catch (error) {
       if (error instanceof IngestionError) {
         throw new BadRequestException(error.message);

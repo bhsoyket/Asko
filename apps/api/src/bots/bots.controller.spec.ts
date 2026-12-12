@@ -8,6 +8,7 @@ import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
 import { bots, sources } from '../db/schema.js';
 import { seedDefaultBot } from '../db/seed.js';
+import { storageKey } from '../storage/keys.js';
 import { StorageService } from '../storage/storage.service.js';
 
 const url = `/api/bots/${DEFAULT_BOT_ID}`;
@@ -31,16 +32,16 @@ describe('bots API', () => {
   afterAll(() => app.close());
 
   async function addSource(botId: string, name: string): Promise<string> {
-    const storageKey = `${botId}/${name}`;
-    await app.get(StorageService).put(storageKey, Buffer.from(name));
+    const key = storageKey(botId, 'files');
+    await app.get(StorageService).put(botId, key, Buffer.from(name));
     await db.insert(sources).values({
       botId,
       fileName: `${name}.txt`,
       sourceType: 'text',
-      storageKey,
+      storageKey: key,
       status: 'ready',
     });
-    return storageKey;
+    return key;
   }
 
   it('returns the seeded bot', async () => {
@@ -110,8 +111,8 @@ describe('bots API', () => {
     ]);
     expect(await db.select().from(sources)).toHaveLength(1);
     const storage = app.get(StorageService);
-    expect(await storage.find(oldKey)).toBeUndefined();
-    expect(await storage.find(keptKey)).toBeDefined();
+    expect(await storage.find(created.body.id, oldKey)).toBeUndefined();
+    expect(await storage.find(DEFAULT_BOT_ID, keptKey)).toBeDefined();
   });
 
   it('does not bring a deleted default bot back for the next account', async () => {

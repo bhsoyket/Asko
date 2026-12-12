@@ -10,12 +10,14 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/setup.ts",
     "user:password": "tsx src/auth/set-password.ts",
+    "storage:move": "tsx src/storage/move-to-folders.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "eval": "tsx eval/run.ts"
   },
   "dependencies": {
     "@asko/shared": "workspace:*",
+    "@aws-sdk/client-s3": "^3.1189.0",
     "@google/genai": "^3.8.0",
     "@kovapdf/bijoy-unicode": "1.0.1",
     "@nestjs/common": "^12.6.3",

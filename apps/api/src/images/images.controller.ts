@@ -29,7 +29,10 @@ export class ImagesController {
     @Param('botId', { schema: botIdSchema }) botId: string,
     @Param('imageId', { schema: imageIdSchema }) imageId: string,
   ): Promise<StreamableFile> {
-    const data = await this.storage.find(imageStorageKey(botId, imageId));
+    const data = await this.storage.find(
+      botId,
+      imageStorageKey(botId, imageId),
+    );
     if (!data) throw new NotFoundException('Image not found');
     return new StreamableFile(data, { type: IMAGE_MIME_TYPE });
   }

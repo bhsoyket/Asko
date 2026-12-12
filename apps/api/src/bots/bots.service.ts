@@ -81,17 +81,13 @@ export class BotsService {
     return toBot(row);
   }
 
-  /** Takes its sources, chunks and files with it. */
+  /** Takes its sources, chunks and its whole storage folder with it. */
   async remove(id: string): Promise<void> {
-    const files = await this.db.transaction(async (tx) => {
-      const deleted = await tx
-        .delete(sources)
-        .where(eq(sources.botId, id))
-        .returning({ storageKey: sources.storageKey });
+    await this.db.transaction(async (tx) => {
+      await tx.delete(sources).where(eq(sources.botId, id));
       await tx.delete(bots).where(eq(bots.id, id));
-      return deleted;
     });
-    for (const { storageKey } of files) await this.storage.delete(storageKey);
+    await this.storage.deleteBot(id);
   }
 }
 

@@ -49,6 +49,16 @@ const envSchema = databaseEnvSchema
           .map((host) => host.trim().toLowerCase())
           .filter(Boolean),
       ),
+    /**
+     * Cloudflare R2, for uploads on a real server. All four, or none: without them,
+     * uploads go to UPLOAD_DIR on this computer's disk.
+     */
+    R2_ENDPOINT: z
+      .union([z.literal(''), z.url({ protocol: /^https$/ })])
+      .default(''),
+    R2_BUCKET: z.string().trim().default(''),
+    R2_ACCESS_KEY_ID: z.string().trim().default(''),
+    R2_SECRET_ACCESS_KEY: z.string().trim().default(''),
     MAX_UPLOAD_MB: z.coerce.number().positive().default(20),
     /** For one account, with all its bots together. */
     MONTHLY_MESSAGES: z.coerce.number().int().positive().default(2_000),
@@ -77,7 +87,53 @@ const envSchema = databaseEnvSchema
       message: 'Needed on a real server, to send emails.',
       path: ['RESEND_API_KEY'],
     },
+  )
+  .refine((env) => r2Parts(env).every(Boolean) || !r2Parts(env).some(Boolean), {
+    message:
+      'Give all of R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY, or none.',
+    path: ['R2_ENDPOINT'],
+  })
+  // A server's own disk is gone when it restarts or moves, and every file with it.
+  .refine(
+    (env) => env.R2_ENDPOINT || !env.API_PUBLIC_URL.startsWith('https:'),
+    {
+      message: 'Needed on a real server, to keep uploads.',
+      path: ['R2_ENDPOINT'],
+    },
+  )
+  .transform(
+    ({
+      R2_ENDPOINT,
+      R2_BUCKET,
+      R2_ACCESS_KEY_ID,
+      R2_SECRET_ACCESS_KEY,
+      ...env
+    }) => ({
+      ...env,
+      R2: R2_ENDPOINT
+        ? {
+            endpoint: R2_ENDPOINT,
+            bucket: R2_BUCKET,
+            accessKeyId: R2_ACCESS_KEY_ID,
+            secretAccessKey: R2_SECRET_ACCESS_KEY,
+          }
+        : undefined,
+    }),
   );
+
+function r2Parts(env: {
+  R2_ENDPOINT: string;
+  R2_BUCKET: string;
+  R2_ACCESS_KEY_ID: string;
+  R2_SECRET_ACCESS_KEY: string;
+}) {
+  return [
+    env.R2_ENDPOINT,
+    env.R2_BUCKET,
+    env.R2_ACCESS_KEY_ID,
+    env.R2_SECRET_ACCESS_KEY,
+  ];
+}
 
 export type Env = z.infer<typeof envSchema>;
 

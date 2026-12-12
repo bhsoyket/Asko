@@ -30,7 +30,7 @@ const fixture = (name: string) =>
   readFileSync(resolve(import.meta.dirname, '../../test/fixtures', name));
 
 const files = () => {
-  const dir = join(testEnv.UPLOAD_DIR, DEFAULT_BOT_ID);
+  const dir = join(testEnv.UPLOAD_DIR, 'bots', DEFAULT_BOT_ID, 'files');
   return existsSync(dir) ? readdirSync(dir) : [];
 };
 
