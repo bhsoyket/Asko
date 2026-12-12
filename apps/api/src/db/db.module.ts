@@ -15,7 +15,8 @@ export const DB = Symbol('DB');
     {
       provide: DB,
       inject: [ENV],
-      useFactory: (env: Env) => createDb(env.DATABASE_URL),
+      useFactory: (env: Env) =>
+        createDb(env.DATABASE_URL, env.DATABASE_CA_CERT),
     },
   ],
   exports: [DB],

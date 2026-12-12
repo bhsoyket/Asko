@@ -1,10 +1,11 @@
 // Run with `pnpm db:migrate`: applies pending migrations, then the seed.
-import { loadDatabaseUrl } from '../config/env.js';
+import { loadDatabaseEnv } from '../config/env.js';
 import { createDb } from './client.js';
 import { runMigrations } from './migrate.js';
 import { seedDefaultBot } from './seed.js';
 
-const db = createDb(loadDatabaseUrl());
+const { DATABASE_URL, DATABASE_CA_CERT } = loadDatabaseEnv();
+const db = createDb(DATABASE_URL, DATABASE_CA_CERT);
 try {
   await runMigrations(db);
   await seedDefaultBot(db);

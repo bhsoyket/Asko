@@ -1,7 +1,7 @@
 // Run with `pnpm user:password you@example.com`. For when the reset by email does not work.
 import { createInterface } from 'node:readline/promises';
 import { loginSchema, newPasswordSchema } from '@asko/shared';
-import { loadDatabaseUrl } from '../config/env.js';
+import { loadDatabaseEnv } from '../config/env.js';
 import { createDb } from '../db/client.js';
 import { AuthService } from './auth.service.js';
 
@@ -20,7 +20,8 @@ if (!password.success) {
   process.exit(1);
 }
 
-const db = createDb(loadDatabaseUrl());
+const { DATABASE_URL, DATABASE_CA_CERT } = loadDatabaseEnv();
+const db = createDb(DATABASE_URL, DATABASE_CA_CERT);
 try {
   const found = await new AuthService(db).setPassword(
     email.data,

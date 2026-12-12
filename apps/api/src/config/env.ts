@@ -10,7 +10,17 @@ const APP_ROOT = resolve(import.meta.dirname, '../..');
 
 const databaseEnvSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  /**
+   * The authority that signed the database's certificate, for a database on another
+   * computer. The default is Supabase's. Not used for localhost.
+   */
+  DATABASE_CA_CERT: z
+    .string()
+    .default('./certs/supabase-ca.crt')
+    .transform((file) => resolve(APP_ROOT, file)),
 });
+
+export type DatabaseEnv = z.infer<typeof databaseEnvSchema>;
 
 const envSchema = databaseEnvSchema
   .extend({
@@ -100,7 +110,7 @@ export function loadEnv(): Env {
 }
 
 /** For migrations, which must run without the rest of the configuration. */
-export function loadDatabaseUrl(): string {
+export function loadDatabaseEnv(): DatabaseEnv {
   readEnvFile();
-  return parse(databaseEnvSchema, process.env).DATABASE_URL;
+  return parse(databaseEnvSchema, process.env);
 }
