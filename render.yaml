@@ -1,0 +1,72 @@
+# Render Blueprint: the API and the dashboard, both from this repository.
+# Render > New > Blueprint > this repository. Values marked `sync: false` are asked for
+# once, when the Blueprint is created, and stay secret in Render.
+#
+# Render may change a name that is taken: then put the real addresses into
+# API_PUBLIC_URL, WEB_ORIGIN and NEXT_PUBLIC_API_URL.
+
+services:
+  - type: web
+    name: asko-api-bhsoyket
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: >-
+      npm install -g pnpm@12.28.0 &&
+      pnpm install --frozen-lockfile &&
+      pnpm build:shared && pnpm build:widget &&
+      pnpm --filter @asko/api build
+    # Migrations are safe to run on every start.
+    startCommand: pnpm --filter @asko/api db:migrate && pnpm --filter @asko/api start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: '26'
+      - key: API_HOST
+        value: 0.0.0.0
+      - key: API_PORT
+        value: '10000'
+      - key: PORT
+        value: '10000'
+      - key: API_PUBLIC_URL
+        value: https://asko-api-bhsoyket.onrender.com
+      - key: WEB_ORIGIN
+        value: https://asko-web-bhsoyket.onrender.com
+      # Render's proxy stands in front.
+      - key: TRUST_PROXY_HOPS
+        value: '1'
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_BUCKET
+        value: asko
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+
+  - type: web
+    name: asko-web-bhsoyket
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: >-
+      npm install -g pnpm@12.28.0 &&
+      pnpm install --frozen-lockfile &&
+      pnpm build:shared &&
+      pnpm --filter @asko/web build
+    startCommand: pnpm --filter @asko/web start
+    envVars:
+      - key: NODE_VERSION
+        value: '26'
+      - key: NEXT_PUBLIC_API_URL
+        value: https://asko-api-bhsoyket.onrender.com
+      # Two onrender.com addresses are two sites to a browser, so the login cookie
+      # must belong to the dashboard's own address.
+      - key: NEXT_PUBLIC_API_THROUGH_DASHBOARD
+        value: 'true'

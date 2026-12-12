@@ -72,6 +72,11 @@ const envSchema = databaseEnvSchema
      */
     TRUST_PROXY_HOPS: z.coerce.number().int().nonnegative().default(0),
     API_PORT: z.coerce.number().int().positive().default(4000),
+    /**
+     * 127.0.0.1: only this computer reaches the API. On a host such as Render, whose
+     * proxy with HTTPS stands in front, 0.0.0.0.
+     */
+    API_HOST: z.string().trim().min(1).default('127.0.0.1'),
     /** Where visitors' browsers reach this API. Image links start with it. */
     API_PUBLIC_URL: z.url().default('http://localhost:4000'),
     WEB_ORIGIN: z.url().default('http://localhost:3000'),

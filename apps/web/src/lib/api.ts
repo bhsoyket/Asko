@@ -23,7 +23,7 @@ import {
   usageSchema,
   type User,
 } from '@asko/shared';
-import { API_URL } from './config';
+import { DASHBOARD_API_URL } from './config';
 
 /** The message is written by the API for the user, so it can be shown as it is. */
 export class ApiError extends Error {
@@ -40,8 +40,8 @@ export class ApiError extends Error {
 async function request(path: string, init?: RequestInit): Promise<Response> {
   let res: Response;
   try {
-    // The login is a cookie, and the API runs on another port or subdomain.
-    res = await fetch(`${API_URL}/api${path}`, {
+    // The login is a cookie, and the API may run on another port or subdomain.
+    res = await fetch(`${DASHBOARD_API_URL}/api${path}`, {
       credentials: 'include',
       ...init,
     });

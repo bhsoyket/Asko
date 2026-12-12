@@ -9,8 +9,7 @@ import { IngestionService } from './ingestion/ingestion.service.js';
 const app = await NestFactory.create<NestExpressApplication>(AppModule);
 configureApp(app);
 
-const { API_PORT } = app.get<Env>(ENV);
-// Only this computer can reach it. On a server, a proxy with HTTPS stands in front.
-await app.listen(API_PORT, '127.0.0.1');
+const { API_PORT, API_HOST } = app.get<Env>(ENV);
+await app.listen(API_PORT, API_HOST);
 await app.get(IngestionService).recoverInterrupted();
 new Logger('Bootstrap').log(`API ready on http://localhost:${API_PORT}/api`);

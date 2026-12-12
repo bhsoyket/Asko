@@ -18,6 +18,7 @@ export const testEnv: Env = {
   MAX_BOTS: 3,
   TRUST_PROXY_HOPS: 1,
   API_PORT: 4000,
+  API_HOST: '127.0.0.1',
   API_PUBLIC_URL: 'http://api.test',
   WEB_ORIGIN: 'http://web.test',
   RESEND_API_KEY: '',

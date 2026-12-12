@@ -96,6 +96,18 @@ Security notes:
 - The dashboard and the API must share a site (for example `app.example.com` and
   `api.example.com`), because the login cookie is `SameSite=Lax`.
 
+## Deploying to Render
+
+[render.yaml](render.yaml) describes both services, on Render's free plan. In Render:
+**New > Blueprint**, choose this repository, and fill in the secret values it asks for
+(`DATABASE_URL`, `GEMINI_API_KEY`, the R2 keys and `RESEND_API_KEY`). Every push to
+`main` deploys again, and the API runs its migrations when it starts.
+
+On two `onrender.com` addresses, the dashboard passes its calls to the API
+(`NEXT_PUBLIC_API_THROUGH_DASHBOARD=true`), so the login works without a shared domain.
+Free services sleep after 15 minutes without visitors, and the first request then takes
+about a minute.
+
 ## Adding the chat to a website
 
 The dashboard's **Embed code** tab gives the line for each bot:
