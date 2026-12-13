@@ -48,7 +48,10 @@ export type ResetPassword = z.infer<typeof resetPasswordSchema>;
 export const userSchema = z.object({
   id: z.uuid(),
   email: z.string(),
-  /** Until then the bots neither answer nor read sources. */
+  /**
+   * Until then the bots neither answer nor read sources. Always true when the server
+   * does not require it.
+   */
   emailVerified: z.boolean(),
 });
 export type User = z.infer<typeof userSchema>;

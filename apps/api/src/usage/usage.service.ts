@@ -35,11 +35,13 @@ class EmailNotVerifiedError extends UsageRefusedError {
 @Injectable()
 export class UsageService {
   private readonly limits: Readonly<Record<Kind, number>>;
+  private readonly requireVerifiedEmail: boolean;
 
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(ENV) env: Env,
   ) {
+    this.requireVerifiedEmail = env.REQUIRE_EMAIL_VERIFICATION;
     this.limits = {
       messages: env.MONTHLY_MESSAGES,
       chunks: env.MONTHLY_CHUNKS,
@@ -140,7 +142,9 @@ export class UsageService {
       .from(bots)
       .innerJoin(users, eq(users.id, bots.ownerId))
       .where(eq(bots.id, botId));
-    if (row && !row.verifiedAt) throw new EmailNotVerifiedError();
+    if (row && this.requireVerifiedEmail && !row.verifiedAt) {
+      throw new EmailNotVerifiedError();
+    }
     return row?.id;
   }
 }

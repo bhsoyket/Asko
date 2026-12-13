@@ -2,13 +2,13 @@
 # Render > New > Blueprint > this repository. Values marked `sync: false` are asked for
 # once, when the Blueprint is created, and stay secret in Render.
 #
-# The onrender.com addresses were fixed when the services were first created, and do
-# not follow a later change of name. API_PUBLIC_URL, WEB_ORIGIN and NEXT_PUBLIC_API_URL
-# hold the real ones.
+# Render matches services by these names: a new name makes a new service, without the
+# secrets. Render may also change a name that is taken: then put the real addresses
+# into API_PUBLIC_URL, WEB_ORIGIN and NEXT_PUBLIC_API_URL.
 
 services:
   - type: web
-    name: asko-api
+    name: asko-api-bhsoyket
     runtime: node
     plan: free
     region: singapore
@@ -34,6 +34,9 @@ services:
       - key: WEB_ORIGIN
         value: https://asko-web-bhsoyket.onrender.com
       # Render's proxy stands in front.
+      # For trying Asko out: new accounts work before confirming their email.
+      - key: REQUIRE_EMAIL_VERIFICATION
+        value: 'false'
       - key: TRUST_PROXY_HOPS
         value: '1'
       - key: DATABASE_URL
@@ -52,7 +55,7 @@ services:
         sync: false
 
   - type: web
-    name: asko-web
+    name: asko-web-bhsoyket
     runtime: node
     plan: free
     region: singapore

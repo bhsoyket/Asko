@@ -65,7 +65,7 @@ export class AuthController {
   async session(@Req() req: Request): Promise<Session> {
     const token = readSessionToken(req);
     const session = token && (await this.auth.findSession(token));
-    return { user: session ? session.user : null };
+    return { user: session ? this.forDashboard(session.user) : null };
   }
 
   @Post('signup')
@@ -81,8 +81,12 @@ export class AuthController {
         'There is already an account with this email. Log in instead.',
       );
     }
-    // The dashboard has a button to send it again.
-    this.accountEmails.inBackground(this.accountEmails.sendVerification(user));
+    if (this.env.REQUIRE_EMAIL_VERIFICATION) {
+      // The dashboard has a button to send it again.
+      this.accountEmails.inBackground(
+        this.accountEmails.sendVerification(user),
+      );
+    }
     return this.start(user, res);
   }
 
@@ -108,7 +112,7 @@ export class AuthController {
     const session = token && (await this.auth.findSession(token));
     if (!session) throw new UnauthorizedException('Please log in.');
     const { user } = session;
-    if (user.emailVerified) return;
+    if (user.emailVerified || !this.env.REQUIRE_EMAIL_VERIFICATION) return;
     this.countEmail(ip, user.email);
     try {
       await this.accountEmails.sendVerification(user);
@@ -180,6 +184,16 @@ export class AuthController {
 
   private async start(user: User, res: Response): Promise<Session> {
     setSessionCookie(res, this.env, await this.auth.startSession(user.id));
-    return { user };
+    return { user: this.forDashboard(user) };
+  }
+
+  /**
+   * Without REQUIRE_EMAIL_VERIFICATION nothing waits for the email, so the dashboard
+   * does not ask for it.
+   */
+  private forDashboard(user: User): User {
+    return this.env.REQUIRE_EMAIL_VERIFICATION
+      ? user
+      : { ...user, emailVerified: true };
   }
 }

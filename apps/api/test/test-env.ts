@@ -21,6 +21,7 @@ export const testEnv: Env = {
   API_HOST: '127.0.0.1',
   API_PUBLIC_URL: 'http://api.test',
   WEB_ORIGIN: 'http://web.test',
+  REQUIRE_EMAIL_VERIFICATION: true,
   RESEND_API_KEY: '',
   MAIL_FROM: 'Asko <asko@test>',
 };

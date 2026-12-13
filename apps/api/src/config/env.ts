@@ -80,6 +80,11 @@ const envSchema = databaseEnvSchema
     /** Where visitors' browsers reach this API. Image links start with it. */
     API_PUBLIC_URL: z.url().default('http://localhost:4000'),
     WEB_ORIGIN: z.url().default('http://localhost:3000'),
+    /**
+     * false lets a new account use its bots before it confirms its email, for trying
+     * Asko out. Anyone can then get a new monthly quota with an invented address.
+     */
+    REQUIRE_EMAIL_VERIFICATION: z.stringbool().default(true),
     /** Without it, emails are written to the log instead of being sent. */
     RESEND_API_KEY: z.string().trim().default(''),
     /** Resend sends only from a domain that was verified there. */

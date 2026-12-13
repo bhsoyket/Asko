@@ -78,6 +78,29 @@ describe('emails of an account', () => {
     await post('auth/verify-email', { token }).expect(400);
   });
 
+  it('lets a new account work at once when confirming is turned off', async () => {
+    await app.close();
+    app = await createTestApp({
+      mail,
+      ai: Object.assign(new FakeAi(), { answer: ['হ্যাঁ'] }),
+      env: { REQUIRE_EMAIL_VERIFICATION: false },
+    });
+    db = app.get<Db>(DB);
+    await clearDatabase(db);
+    await seedDefaultBot(db);
+
+    const { cookie, user } = await signUp();
+    expect(user.emailVerified).toBe(true);
+    await chat().expect(200);
+    await post(
+      `bots/${DEFAULT_BOT_ID}/sources/text`,
+      { title: 'a', text: 'b' },
+      cookie,
+    ).expect(202);
+    await post('auth/resend-verification', {}, cookie).expect(204);
+    expect(mail.sent).toHaveLength(0);
+  });
+
   it('sends the confirmation again, but not after it was used', async () => {
     const { cookie } = await signUp();
     await tokenFrom(0, '/verify-email');
