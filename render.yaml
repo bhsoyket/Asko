@@ -2,12 +2,13 @@
 # Render > New > Blueprint > this repository. Values marked `sync: false` are asked for
 # once, when the Blueprint is created, and stay secret in Render.
 #
-# Render may change a name that is taken: then put the real addresses into
-# API_PUBLIC_URL, WEB_ORIGIN and NEXT_PUBLIC_API_URL.
+# The onrender.com addresses were fixed when the services were first created, and do
+# not follow a later change of name. API_PUBLIC_URL, WEB_ORIGIN and NEXT_PUBLIC_API_URL
+# hold the real ones.
 
 services:
   - type: web
-    name: asko-api-bhsoyket
+    name: asko-api
     runtime: node
     plan: free
     region: singapore
@@ -51,7 +52,7 @@ services:
         sync: false
 
   - type: web
-    name: asko-web-bhsoyket
+    name: asko-web
     runtime: node
     plan: free
     region: singapore
