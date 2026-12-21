@@ -160,8 +160,9 @@ export class AiService {
           config: {
             systemInstruction: prompt.system,
             maxOutputTokens: MAX_ANSWER_TOKENS,
-            // Without it, the model misread "within 7 days" in every test.
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            // LOW misread "within 7 days" in every test. With a price limit over a
+            // long list, LOW also wrote its comparing into the answer.
+            thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
             abortSignal: signal,
           },
         }),
