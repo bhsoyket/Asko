@@ -95,4 +95,17 @@ describe('ChatSession', () => {
     expect(new Set(session.get().map((m) => m.id)).size).toBe(3);
     expect(session.streaming).toBe(false);
   });
+
+  it('adds what was said in a call, and sends it along with the next question', async () => {
+    const { session, requests } = setup();
+    session.add('user', ' Peshawari Chappal কত? ');
+    session.add('assistant', '2450 টাকা।');
+    session.add('user', '  ');
+    await session.send('সাইজ?');
+    expect(requests[0]?.history).toEqual([
+      { role: 'user', content: 'Peshawari Chappal কত?' },
+      { role: 'assistant', content: '2450 টাকা।' },
+    ]);
+    expect(new Set(session.get().map((m) => m.id)).size).toBe(4);
+  });
 });

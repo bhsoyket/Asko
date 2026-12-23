@@ -11,5 +11,7 @@ import { RetrievalService } from './retrieval.service.js';
   imports: [BotsModule, UsageModule],
   controllers: [ChatController, TranscribeController],
   providers: [ChatService, RetrievalService, VisitorLimiter],
+  // Calls search the same way, and count against the same visitor limits.
+  exports: [RetrievalService, VisitorLimiter],
 })
 export class ChatModule {}

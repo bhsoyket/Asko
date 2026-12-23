@@ -5,6 +5,9 @@ import {
 } from '@asko/shared/browser';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Api } from './api';
+import { openCallAudio } from './call/audio';
+import { CallPanel } from './call/call-panel';
+import { LiveCall } from './call/live-call';
 import { ChatInput } from './chat-input';
 import { Icon } from './icons';
 import { Message } from './message';
@@ -91,6 +94,25 @@ function ChatWindow({
   const messages = useStore(session);
   const list = useRef<HTMLDivElement>(null);
   const followEnd = useRef(true);
+  const [call] = useState(
+    () =>
+      new LiveCall({
+        startCall: api.startCall,
+        search: api.searchForCall,
+        openAudio: openCallAudio,
+        onTurn: (role, text) => {
+          followEnd.current = true;
+          session.add(role, text);
+        },
+      }),
+  );
+  const { phase } = useStore(call);
+
+  // A call in a closed window would go on talking unseen.
+  useEffect(() => {
+    if (!open) call.dismiss();
+  }, [call, open]);
+  useEffect(() => () => call.dismiss(), [call]);
 
   // Follows the answer, unless the reader has scrolled up.
   const scrollToEnd = () => {
@@ -110,6 +132,19 @@ function ChatWindow({
     <div class="window" role="dialog" aria-label={bot.name} hidden={!open}>
       <header>
         <h2>{bot.name}</h2>
+        {canCall() && phase === 'idle' && (
+          <button
+            type="button"
+            aria-label={texts.call}
+            title={texts.call}
+            onClick={() => {
+              session.stop();
+              void call.start();
+            }}
+          >
+            <Icon name="phone" />
+          </button>
+        )}
         {messages.length > 0 && (
           <button
             type="button"
@@ -161,17 +196,30 @@ function ChatWindow({
           />
         ))}
       </div>
-      <ChatInput
-        open={open}
-        api={api}
-        texts={texts}
-        streaming={session.streaming}
-        onStop={() => session.stop()}
-        onSend={(text, image) => {
-          followEnd.current = true;
-          void session.send(text, image);
-        }}
-      />
+      {phase !== 'idle' ? (
+        <CallPanel call={call} texts={texts} />
+      ) : (
+        <ChatInput
+          open={open}
+          api={api}
+          texts={texts}
+          streaming={session.streaming}
+          onStop={() => session.stop()}
+          onSend={(text, image) => {
+            followEnd.current = true;
+            void session.send(text, image);
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/** Pages without HTTPS have no microphone, and old browsers no audio thread. */
+function canCall(): boolean {
+  return (
+    'mediaDevices' in navigator &&
+    'AudioWorkletNode' in globalThis &&
+    'WebSocket' in globalThis
   );
 }

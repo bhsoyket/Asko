@@ -434,6 +434,103 @@ textarea::placeholder {
   }
 }
 
+/* A call takes the place of the message box. */
+.call {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.call-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #334155;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.call-status i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #64748b;
+}
+
+.call[data-phase='connecting'] .call-status i {
+  animation: pulse 1.2s infinite;
+}
+
+.call[data-phase='listening'] .call-status i {
+  background: #16a34a;
+  animation: pulse 1.6s infinite;
+}
+
+.call[data-phase='speaking'] .call-status i {
+  background: var(--theme);
+  animation: pulse 0.8s infinite;
+}
+
+.call .alert {
+  margin: 0;
+}
+
+.caption {
+  display: -webkit-box;
+  min-height: 2.8em;
+  margin: 0;
+  overflow: hidden;
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.call-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.call-buttons button {
+  flex: 1;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  color: #334155;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.call-buttons svg {
+  width: 18px;
+  height: 18px;
+}
+
+.call-buttons .muted {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.call-buttons .hang-up {
+  border-color: #dc2626;
+  background: #dc2626;
+  color: #fff;
+}
+
+.call-buttons .call-again {
+  border-color: var(--theme);
+  background: var(--theme);
+  color: var(--on-theme);
+}
+
 @media (prefers-reduced-motion: reduce) {
   i {
     animation: none;

@@ -1,7 +1,9 @@
 import {
   type Content,
   FinishReason,
+  type FunctionDeclaration,
   GoogleGenAI,
+  Modality,
   type Part,
   ThinkingLevel,
 } from '@google/genai';
@@ -49,13 +51,33 @@ export interface Prompt {
   contents: Content[];
 }
 
+/** What a call is allowed to do. Gemini holds the browser to it. */
+export interface LiveCall {
+  system: string;
+  tools: FunctionDeclaration[];
+  /** Gemini ends the call then. */
+  endsAt: Date;
+}
+
+/** What customers speak on calls. */
+const LIVE_LANGUAGES = ['bn-BD', 'en-US'];
+
+/** Long enough to open the WebSocket after the token arrives. */
+const LIVE_START_SECONDS = 60;
+
 /** The only place that talks to Gemini. */
 @Injectable()
 export class AiService {
   private readonly client: GoogleGenAI;
+  /** Tokens for the browser exist only in this version of the API. */
+  private readonly liveClient: GoogleGenAI;
 
   constructor(@Inject(ENV) private readonly env: Env) {
     this.client = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
+    this.liveClient = new GoogleGenAI({
+      apiKey: env.GEMINI_API_KEY,
+      httpOptions: { apiVersion: 'v1alpha' },
+    });
   }
 
   /** Returns one vector per text, in the same order. */
@@ -134,6 +156,44 @@ export class AiService {
       signal,
     );
     return text.replaceAll('[silence]', '').trim();
+  }
+
+  get liveModel(): string {
+    return this.env.GEMINI_LIVE_MODEL;
+  }
+
+  /**
+   * A token for one call, which the browser uses in place of the API key. The model,
+   * the rules and the tools are locked in it, so the browser cannot change them.
+   */
+  async liveToken(call: LiveCall): Promise<string> {
+    const token = await withRetry(
+      () =>
+        this.liveClient.authTokens.create({
+          config: {
+            uses: 1,
+            expireTime: call.endsAt.toISOString(),
+            newSessionExpireTime: new Date(
+              Date.now() + LIVE_START_SECONDS * 1000,
+            ).toISOString(),
+            liveConnectConstraints: {
+              model: this.env.GEMINI_LIVE_MODEL,
+              config: {
+                responseModalities: [Modality.AUDIO],
+                systemInstruction: call.system,
+                tools: [{ functionDeclarations: call.tools }],
+                // The words go into the chat, so the visitor can read them later.
+                // Without the hint, Bangla and English were written in Hindi letters.
+                inputAudioTranscription: { languageCodes: LIVE_LANGUAGES },
+                outputAudioTranscription: { languageCodes: LIVE_LANGUAGES },
+              },
+            },
+          },
+        }),
+      INTERACTIVE,
+    );
+    if (!token.name) throw new Error('Gemini returned no token');
+    return token.name;
   }
 
   /** One short answer, for work a visitor is waiting on. */

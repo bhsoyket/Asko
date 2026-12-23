@@ -1,4 +1,4 @@
-import type { AiService, Prompt } from '../src/ai/ai.service.js';
+import type { AiService, LiveCall, Prompt } from '../src/ai/ai.service.js';
 import { EMBEDDING_DIMENSIONS } from '../src/db/schema.js';
 
 type Ai = Pick<
@@ -10,6 +10,8 @@ type Ai = Pick<
   | 'transcribeSpeech'
   | 'complete'
   | 'stream'
+  | 'liveToken'
+  | 'liveModel'
 >;
 
 /** Stands in for Gemini. Tests never call the real API. */
@@ -31,6 +33,9 @@ export class FakeAi implements Ai {
   described: Buffer[] = [];
   heard: string[] = [];
   signal: AbortSignal | undefined;
+  liveCalls: LiveCall[] = [];
+
+  readonly liveModel = 'test-live';
 
   async embedDocuments(texts: string[]): Promise<number[][]> {
     await this.gate;
@@ -57,6 +62,12 @@ export class FakeAi implements Ai {
     if (this.failure) throw this.failure;
     this.heard.push(mimeType);
     return this.speech;
+  }
+
+  async liveToken(call: LiveCall): Promise<string> {
+    if (this.failure) throw this.failure;
+    this.liveCalls.push(call);
+    return `auth_tokens/test-${this.liveCalls.length}`;
   }
 
   async complete(prompt: Prompt): Promise<string> {

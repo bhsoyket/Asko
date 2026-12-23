@@ -11,3 +11,4 @@ export * from './speech-recorder.js';
 export * from './store.js';
 export type { PublicBot } from './bots.js';
 export type { ChatRequest } from './chat.js';
+export type { VoiceSearchResponse, VoiceSession } from './voice.js';

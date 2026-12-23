@@ -27,6 +27,11 @@ const envSchema = databaseEnvSchema
     GEMINI_API_KEY: z.string().trim().min(1),
     GEMINI_CHAT_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
     GEMINI_EMBEDDING_MODEL: z.string().min(1).default('gemini-embedding-2'),
+    /** For calls in the widget. It needs a model that supports the Live API. */
+    GEMINI_LIVE_MODEL: z
+      .string()
+      .min(1)
+      .default('gemini-3.1-flash-live-preview'),
     UPLOAD_DIR: z
       .string()
       .default('./uploads')

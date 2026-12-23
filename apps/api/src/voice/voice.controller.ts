@@ -1,0 +1,122 @@
+import {
+  messageLanguage,
+  type VoiceSearchRequest,
+  voiceSearchRequestSchema,
+  type VoiceSearchResponse,
+  type VoiceSession,
+  type VoiceSessionRequest,
+  voiceSessionRequestSchema,
+} from '@asko/shared';
+import {
+  Body,
+  Controller,
+  Headers,
+  HttpCode,
+  HttpException,
+  HttpStatus,
+  Ip,
+  Post,
+} from '@nestjs/common';
+import { AiService } from '../ai/ai.service.js';
+import { RateLimitError } from '../ai/retry.js';
+import { Public } from '../auth/auth.guard.js';
+import { BotsService } from '../bots/bots.service.js';
+import { SiteGuard } from '../bots/site-guard.js';
+import { RetrievalService } from '../chat/retrieval.service.js';
+import { VisitorLimiter } from '../limits/visitor-limiter.js';
+import { UsageService } from '../usage/usage.service.js';
+import { CallTokens } from './call-tokens.js';
+import {
+  searchResults,
+  searchTool,
+  voiceInstructions,
+} from './voice-prompt.js';
+
+/** Gemini allows 15 minutes of audio. A shop's question needs far less. */
+export const MAX_CALL_MINUTES = 10;
+
+/**
+ * Calls in the widget. The browser streams audio to Gemini Live itself; this API only
+ * hands out the token for one call and searches the documents when Gemini asks.
+ * Starting a call counts as one message, and so does each search during it.
+ */
+@Public()
+@Controller('voice')
+export class VoiceController {
+  constructor(
+    private readonly bots: BotsService,
+    private readonly ai: AiService,
+    private readonly retrieval: RetrievalService,
+    private readonly visitors: VisitorLimiter,
+    private readonly usage: UsageService,
+    private readonly sites: SiteGuard,
+    private readonly calls: CallTokens,
+  ) {}
+
+  @Post('session')
+  @HttpCode(200)
+  async session(
+    @Body({ schema: voiceSessionRequestSchema }) request: VoiceSessionRequest,
+    @Ip() ip: string,
+    @Headers('origin') origin: string | undefined,
+  ): Promise<VoiceSession> {
+    const bot = await this.bots.get(request.botId);
+    await this.sites.check(bot, origin);
+    this.visitors.check(ip, bot.id);
+    const giveBack = await this.usage.take(bot.id, 'messages');
+    await this.sites.countMessage(bot.id, origin);
+
+    const endsAt = new Date(Date.now() + MAX_CALL_MINUTES * 60_000);
+    const liveToken = await this.orBusy(giveBack, () =>
+      this.ai.liveToken({
+        system: voiceInstructions({
+          ownerInstructions: bot.systemPrompt,
+          language: messageLanguage(bot.welcomeMessage) ?? 'English',
+        }),
+        tools: [searchTool],
+        endsAt,
+      }),
+    );
+    return {
+      liveToken,
+      model: this.ai.liveModel,
+      callToken: this.calls.issue(bot.id, endsAt),
+      endsAt: endsAt.toISOString(),
+    };
+  }
+
+  @Post('search')
+  @HttpCode(200)
+  async search(
+    @Body({ schema: voiceSearchRequestSchema }) request: VoiceSearchRequest,
+    @Ip() ip: string,
+    @Headers('origin') origin: string | undefined,
+  ): Promise<VoiceSearchResponse> {
+    const bot = await this.bots.get(this.calls.botOf(request.callToken));
+    await this.sites.check(bot, origin);
+    this.visitors.check(ip, bot.id);
+    const giveBack = await this.usage.take(bot.id, 'messages');
+    const chunks = await this.orBusy(giveBack, () =>
+      this.retrieval.search(bot.id, request.query),
+    );
+    return { results: searchResults(chunks) };
+  }
+
+  /** What failed does not count. */
+  private async orBusy<T>(
+    giveBack: () => Promise<void>,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      await giveBack();
+      if (!(error instanceof RateLimitError)) throw error;
+      throw new HttpException(
+        'The AI is busy right now. Please try again later.',
+        HttpStatus.SERVICE_UNAVAILABLE,
+        { cause: error },
+      );
+    }
+  }
+}

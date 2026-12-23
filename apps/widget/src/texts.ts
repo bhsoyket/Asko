@@ -31,6 +31,19 @@ const en = {
   micSilent: 'Nothing was heard. Please try again.',
   send: 'Send',
   stop: 'Stop the answer',
+  call: 'Call us',
+  callConnecting: 'Connecting…',
+  callListening: 'Listening… go ahead',
+  callSpeaking: 'Speaking…',
+  callMuted: 'Muted',
+  callEnded: 'The call has ended.',
+  mute: 'Mute',
+  unmute: 'Unmute',
+  hangUp: 'End the call',
+  callAgain: 'Call again',
+  typeInstead: 'Type instead',
+  callFailed: 'The call dropped. You can call again or type your question.',
+  callUnavailable: 'Calls do not work here. Please type your question instead.',
 };
 
 export type Texts = typeof en;
@@ -64,6 +77,19 @@ const bn: Texts = {
   micSilent: 'কিছু শোনা যায়নি। আবার বলুন।',
   send: 'পাঠান',
   stop: 'উত্তর থামান',
+  call: 'কল করুন',
+  callConnecting: 'সংযোগ হচ্ছে…',
+  callListening: 'শুনছি… বলুন',
+  callSpeaking: 'বলছি…',
+  callMuted: 'মিউট করা আছে',
+  callEnded: 'কল শেষ হয়েছে।',
+  mute: 'মিউট করুন',
+  unmute: 'মিউট বন্ধ করুন',
+  hangUp: 'কল কেটে দিন',
+  callAgain: 'আবার কল করুন',
+  typeInstead: 'লিখে জিজ্ঞেস করুন',
+  callFailed: 'কলটা কেটে গেছে। আবার কল করুন বা লিখে জিজ্ঞেস করুন।',
+  callUnavailable: 'এখানে কল করা যাচ্ছে না। লিখে জিজ্ঞেস করুন।',
 };
 
 export function textsFor(welcomeMessage: string): Texts {

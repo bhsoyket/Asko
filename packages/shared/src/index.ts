@@ -6,3 +6,4 @@ export * from './health.js';
 export * from './knowledge.js';
 export * from './speech.js';
 export * from './usage.js';
+export * from './voice.js';

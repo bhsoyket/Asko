@@ -60,6 +60,13 @@ export class ChatSession extends Store<readonly SessionMessage[]> {
     );
   }
 
+  /** For what was said in a call, so that a typed question can follow on from it. */
+  add(role: SessionMessage['role'], content: string): void {
+    const text = content.trim();
+    if (!text) return;
+    this.set([...this.get(), { id: this.nextId(), role, content: text }]);
+  }
+
   clear(): void {
     this.running?.abort();
     this.set([]);

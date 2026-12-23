@@ -7,6 +7,7 @@ import { ConfigModule } from './config/config.module.js';
 import { DbModule } from './db/db.module.js';
 import { HealthController } from './health/health.controller.js';
 import { SourcesModule } from './sources/sources.module.js';
+import { VoiceModule } from './voice/voice.module.js';
 import { WidgetController } from './widget/widget.controller.js';
 
 @Module({
@@ -18,6 +19,7 @@ import { WidgetController } from './widget/widget.controller.js';
     BotsModule,
     SourcesModule,
     ChatModule,
+    VoiceModule,
   ],
   controllers: [HealthController, WidgetController],
 })

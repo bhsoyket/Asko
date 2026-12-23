@@ -8,7 +8,7 @@ import { WIDGET_PATH } from './widget/widget.controller.js';
 const PUBLIC_PATHS = [
   /^\/asko-widget\.js$/,
   /^\/api\/bots\/[^/]+\/public$/,
-  /^\/api\/(chat-stream|transcribe)$/,
+  /^\/api\/(chat-stream|transcribe|voice\/session|voice\/search)$/,
   /^\/api\/images\//,
 ];
 

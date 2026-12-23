@@ -8,6 +8,7 @@ export const testEnv: Env = {
   GEMINI_API_KEY: 'not-a-real-key',
   GEMINI_CHAT_MODEL: 'test-chat',
   GEMINI_EMBEDDING_MODEL: 'test-embedding',
+  GEMINI_LIVE_MODEL: 'test-live',
   UPLOAD_DIR: join(tmpdir(), 'asko-test-uploads'),
   WIDGET_FILE: join(tmpdir(), 'asko-test-widget.js'),
   CRAWL_ALLOWED_HOSTS: [],
