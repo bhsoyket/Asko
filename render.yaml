@@ -6,6 +6,8 @@
 # secrets. Render may also change a name that is taken: then put the real addresses
 # into API_PUBLIC_URL, WEB_ORIGIN and NEXT_PUBLIC_API_URL.
 
+# Render's system folders are read-only, so pnpm goes into the project folder, which
+# the start command also sees.
 services:
   - type: web
     name: asko-api-bhsoyket
@@ -13,12 +15,15 @@ services:
     plan: free
     region: singapore
     buildCommand: >-
-      npm install -g pnpm@12.28.0 &&
+      npm install --prefix .tools --no-save --no-audit --no-fund pnpm@12.28.0 &&
+      export PATH="$PWD/.tools/node_modules/.bin:$PATH" &&
       pnpm install --frozen-lockfile &&
       pnpm build:shared && pnpm build:widget &&
       pnpm --filter @asko/api build
     # Migrations are safe to run on every start.
-    startCommand: pnpm --filter @asko/api db:migrate && pnpm --filter @asko/api start
+    startCommand: >-
+      export PATH="$PWD/.tools/node_modules/.bin:$PATH" &&
+      pnpm --filter @asko/api db:migrate && pnpm --filter @asko/api start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
@@ -60,11 +65,14 @@ services:
     plan: free
     region: singapore
     buildCommand: >-
-      npm install -g pnpm@12.28.0 &&
+      npm install --prefix .tools --no-save --no-audit --no-fund pnpm@12.28.0 &&
+      export PATH="$PWD/.tools/node_modules/.bin:$PATH" &&
       pnpm install --frozen-lockfile &&
       pnpm build:shared &&
       pnpm --filter @asko/web build
-    startCommand: pnpm --filter @asko/web start
+    startCommand: >-
+      export PATH="$PWD/.tools/node_modules/.bin:$PATH" &&
+      pnpm --filter @asko/web start
     envVars:
       - key: NODE_VERSION
         value: '26'

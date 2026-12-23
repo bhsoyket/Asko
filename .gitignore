@@ -1,4 +1,6 @@
 node_modules/
+# pnpm, as Render installs it
+.tools/
 dist/
 .next/
 coverage/
