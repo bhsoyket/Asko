@@ -67,7 +67,13 @@ export class ChatController {
         Readable.from(
           encode(
             freeWhenFailed(
-              this.chat.answer(bot, request, image || undefined, abort.signal),
+              this.chat.answer(
+                bot,
+                request,
+                image || undefined,
+                abort.signal,
+                origin,
+              ),
               giveBack,
             ),
           ),

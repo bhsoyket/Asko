@@ -9,7 +9,15 @@ The bot understands text, photos and voice, and can show product photos in its a
 - **Knowledge from many sources:** PDF, Word, Excel and CSV files, photos, pasted
   text and websites. Photos are described by the AI, so a question can find them.
 - **Answers with photos:** a matching product photo is shown with the answer.
-- **Voice:** visitors can speak their question.
+- **Voice:** visitors can speak their question, or call the bot and talk.
+- **Orders:** when a visitor wants to buy, the bot shows a form for name, phone,
+  address and product. Orders are listed in the dashboard, emailed to the owner and
+  can be downloaded as CSV.
+- **A person to talk to:** the bot gives the shop's WhatsApp number, or takes the
+  visitor's number for a call back.
+- **Inbox and insights:** every chat and call, the questions the bot could not
+  answer, 👍/👎 on answers, and questions by day and hour.
+- **Order and stock API:** the bot can ask the shop's own system (see below).
 - **Several bots per account**, each with its own knowledge, look and settings.
 - **Website list:** a bot can be limited to the owner's own websites. The dashboard
   shows every site that uses a bot.
@@ -115,6 +123,41 @@ The dashboard's **Embed code** tab gives the line for each bot:
 ```html
 <script src="https://api.example.com/asko-widget.js" data-bot-id="…" async></script>
 ```
+
+## Order and stock API
+
+With an API address in **Bot settings**, the bot asks the shop's own server when a
+visitor asks about stock or the status of an order, booking or test report
+(`orderId` then holds whichever number the visitor gave). Without one, it says it does
+not know this right now and offers to have someone get in touch.
+
+Asko sends a `POST` with a JSON body. Only the fields the visitor gave are sent:
+
+```json
+{ "type": "stock", "product": "Peshawari Chappal", "size": "42", "colour": "black" }
+{ "type": "order_status", "orderId": "1042", "phone": "01712345678" }
+```
+
+Headers:
+
+- `x-asko-bot`: the bot's id.
+- `x-asko-signature`: `sha256=` followed by the hex HMAC-SHA256 of the raw body,
+  keyed with the secret shown in Bot settings. Refuse requests that do not match.
+
+```js
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+function fromAsko(rawBody, header, secret) {
+  const expected = 'sha256=' + createHmac('sha256', secret).update(rawBody).digest('hex');
+  return header?.length === expected.length &&
+    timingSafeEqual(Buffer.from(header), Buffer.from(expected));
+}
+```
+
+Answer with status 200 and `{"answer": "…"}` (plain text works too), a short text
+that the bot rewords for the visitor. The address must use HTTPS on the default
+port. Answers must come within 8 seconds and be under 64 KB; redirects are not
+followed. Anything else counts as no answer.
 
 ## Changing the embedding model
 

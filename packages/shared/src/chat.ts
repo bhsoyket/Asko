@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { botIdSchema } from './bots.js';
+import { chatActionSchema, conversationIdSchema } from './inbox.js';
 
 export const chatMessageSchema = z.strictObject({
   role: z.enum(['user', 'assistant']),
@@ -16,6 +17,8 @@ export const chatRequestSchema = z
     image: z.base64().min(1).max(1_400_000).optional(),
     /** Earlier messages, oldest first. The server uses only the last few. */
     history: z.array(chatMessageSchema).max(100).default([]),
+    /** Keeps the chat for the owner to read. Left out, nothing is kept. */
+    conversationId: conversationIdSchema.optional(),
   })
   .refine((request) => request.message || request.image, {
     message: 'Write a message or add an image.',
@@ -29,6 +32,10 @@ export type ChatRequest = z.infer<typeof chatRequestSchema>;
  */
 export const chatEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('token'), text: z.string() }),
+  /** Something to show under the answer, such as an order form. */
+  z.object({ type: z.literal('action'), action: chatActionSchema }),
+  /** The answer was kept, with this id for 👍 and 👎. */
+  z.object({ type: z.literal('saved'), id: z.int() }),
   z.object({ type: z.literal('done') }),
   z.object({ type: z.literal('error'), code: z.enum(['busy', 'failed']) }),
 ]);

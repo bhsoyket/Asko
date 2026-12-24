@@ -1,4 +1,5 @@
-import type { ComponentChildren } from 'preact';
+import { type ComponentChildren, createContext } from 'preact';
+import { useContext } from 'preact/hooks';
 
 // The part of Markdown that answers use. Everything becomes elements made here
 // and raw HTML stays plain text, because answers are untrusted.
@@ -8,6 +9,11 @@ const TABLE_LINE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 const HEADING = /^\s{0,3}#{1,6}\s+(.+?)\s*#*$/;
 const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
 const FENCE = /^\s*```/;
+
+/** Shows an order button on product pictures, when the widget can take orders. */
+export const PictureActions = createContext<
+  { label: string; onOrder: (product: string) => void } | undefined
+>(undefined);
 
 export function Markdown({ text }: { text: string }) {
   return <>{blocks(text.split('\n'))}</>;
@@ -190,10 +196,21 @@ function link(href: string, children: ComponentChildren): ComponentChildren {
 
 function image(src: string, alt: string): ComponentChildren {
   if (!/^https?:/i.test(src)) return alt;
+  return <Picture src={src} alt={alt} />;
+}
+
+/** A product card: the picture, its name and a button to order it. */
+function Picture({ src, alt }: { src: string; alt: string }) {
+  const actions = useContext(PictureActions);
   return (
     <span class="picture">
       <img src={src} alt={alt} />
       {alt && <span>{alt}</span>}
+      {alt && actions && (
+        <button type="button" onClick={() => actions.onOrder(alt)}>
+          {actions.label}
+        </button>
+      )}
     </span>
   );
 }

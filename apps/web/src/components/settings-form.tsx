@@ -3,6 +3,8 @@
 import {
   allowedSitesSchema,
   type Bot,
+  LIVE_VOICE_LABELS,
+  LIVE_VOICES,
   MAX_ALLOWED_SITES,
   updateBotSchema,
 } from '@asko/shared';
@@ -17,11 +19,21 @@ const FIELDS = [
   'systemPrompt',
   'welcomeMessage',
   'themeColor',
+  'whatsapp',
+  'orderApiUrl',
+  'voice',
 ] as const;
 type Values = Pick<Bot, (typeof FIELDS)[number]> & {
   /** One website on each line, as the owner types them. */
   sites: string;
 };
+
+const ERRORS: Partial<Record<(typeof FIELDS)[number], string>> = {
+  themeColor: 'Use a colour like #2563EB.',
+  whatsapp: 'Write the number with its country code, such as +8801712345678.',
+  orderApiUrl: 'Write an address that starts with https://.',
+};
+const EMPTY = 'This cannot be empty.';
 
 const toLines = (sites: readonly string[]) => sites.join('\n');
 const fromLines = (text: string) =>
@@ -47,9 +59,7 @@ export function SettingsForm({ bot }: { bot: Bot }) {
   const issues = dirty && !parsed.success ? parsed.error.issues : [];
   const errorFor = (field: (typeof FIELDS)[number]) =>
     issues.some((issue) => issue.path[0] === field)
-      ? field === 'themeColor'
-        ? 'Use a colour like #2563EB.'
-        : 'This cannot be empty.'
+      ? (ERRORS[field] ?? EMPTY)
       : undefined;
   const set = (field: keyof Values) => (value: string) => {
     update.reset();
@@ -132,6 +142,51 @@ export function SettingsForm({ bot }: { bot: Bot }) {
           placeholder="shop.com"
           spellCheck={false}
           onChange={(event) => set('sites')(event.target.value)}
+        />
+      </Field>
+      <Field
+        label="Voice on calls"
+        hint="Every call with this bot uses this voice. It speaks Bangla and English."
+      >
+        <select
+          className="input"
+          value={values.voice}
+          onChange={(event) => set('voice')(event.target.value)}
+        >
+          {LIVE_VOICES.map((voice) => (
+            <option key={voice} value={voice}>
+              {LIVE_VOICE_LABELS[voice]}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field
+        label="WhatsApp number (optional)"
+        hint="When a visitor wants to talk to a person, the bot gives a button that opens WhatsApp with this number. Empty means the bot takes their phone number instead and lists it under Orders."
+        error={errorFor('whatsapp')}
+      >
+        <input
+          className="input"
+          type="tel"
+          value={values.whatsapp}
+          placeholder="+8801712345678"
+          maxLength={25}
+          onChange={(event) => set('whatsapp')(event.target.value)}
+        />
+      </Field>
+      <Field
+        label="Order and stock API (optional)"
+        hint="Your own address that answers questions about stock and order status. Without it, the bot says it does not know such things right now. How it works is shown below."
+        error={errorFor('orderApiUrl')}
+      >
+        <input
+          className="input"
+          type="url"
+          value={values.orderApiUrl}
+          placeholder="https://shop.com/asko"
+          spellCheck={false}
+          maxLength={500}
+          onChange={(event) => set('orderApiUrl')(event.target.value)}
         />
       </Field>
       {update.error && <Alert>{update.error.message}</Alert>}

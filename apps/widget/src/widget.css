@@ -542,3 +542,139 @@ textarea::placeholder {
     display: none;
   }
 }
+
+.picture button {
+  width: 100%;
+  padding: 7px 10px;
+  border-top: 1px solid #e2e8f0;
+  color: #1e40af;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rating {
+  display: flex;
+  gap: 2px;
+  margin-top: -6px;
+}
+
+.rating button {
+  padding: 4px;
+  border-radius: 6px;
+  color: #94a3b8;
+}
+
+.rating button[aria-pressed='true'] {
+  color: #0f172a;
+}
+
+.rating svg {
+  width: 16px;
+  height: 16px;
+}
+
+.whatsapp {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #15803d;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.lead-done {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid #bbf7d0;
+  border-radius: 12px;
+  background: #f0fdf4;
+  color: #14532d;
+  font-size: 14px;
+}
+
+.lead-done svg {
+  flex: none;
+}
+
+.lead-form {
+  max-width: 100%;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 14px;
+}
+
+.lead-form p {
+  margin: 0;
+  color: #475569;
+}
+
+.lead-form .row {
+  display: grid;
+  grid-template-columns: 1fr 72px;
+  gap: 8px;
+}
+
+.lead-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lead-form label span {
+  color: #475569;
+  font-size: 13px;
+}
+
+.lead-form input,
+.lead-form textarea {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.lead-form .form-error {
+  color: #b91c1c;
+}
+
+.lead-form .primary {
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--theme);
+  color: var(--on-theme);
+  font-weight: 600;
+}
+
+.lead-done p {
+  margin: 0;
+}
+
+.lead-done p + p {
+  margin-top: 6px;
+}
+
+.lead-done .code {
+  font-size: 16px;
+  letter-spacing: 0.5px;
+  user-select: all;
+}
+
+.lead-replaced {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+  font-style: italic;
+}

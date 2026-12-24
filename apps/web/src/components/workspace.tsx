@@ -6,10 +6,14 @@ import { useState } from 'react';
 import { useCurrentBot } from '@/lib/queries';
 import { DeleteBot } from './delete-bot';
 import { EmbedCode } from './embed-code';
-import { Playground } from './playground/playground';
+import { ChatsPanel } from './inbox/chats-panel';
+import { InsightsPanel } from './inbox/insights-panel';
+import { OrdersPanel } from './inbox/orders-panel';
+import { OrderApi } from './order-api';
 import { SettingsForm } from './settings-form';
 import { SourcesPanel } from './sources/sources-panel';
 import { TopBar } from './top-bar';
+import { TryWidget } from './try-widget';
 
 const tabs = [
   { id: 'sources', label: 'Sources' },
@@ -18,9 +22,19 @@ const tabs = [
 ] as const;
 type TabId = (typeof tabs)[number]['id'];
 
+const views = [
+  { id: 'setup', label: 'Setup' },
+  { id: 'chats', label: 'Chats' },
+  { id: 'orders', label: 'Orders' },
+  { id: 'insights', label: 'Insights' },
+] as const;
+type ViewId = (typeof views)[number]['id'];
+
 export function Workspace({ email }: { email: string }) {
   const bot = useCurrentBot();
   const [tab, setTab] = useState<TabId>('sources');
+  const [view, setView] = useState<ViewId>('setup');
+  const [chatId, setChatId] = useState<string>();
 
   function moveFocus(event: React.KeyboardEvent, index: number) {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
@@ -42,8 +56,46 @@ export function Workspace({ email }: { email: string }) {
         </Link>
         <h1 className="truncate font-medium text-slate-700">{bot.name}</h1>
       </TopBar>
-      <main className="grid min-h-0 flex-1 gap-4 px-4 pb-4 lg:grid-cols-[45fr_55fr] lg:px-6 lg:pb-6">
-        <section className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <nav
+        aria-label="Bot"
+        className="flex gap-1 overflow-x-auto px-4 pb-3 lg:px-6"
+      >
+        {views.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            aria-current={view === id ? 'page' : undefined}
+            onClick={() => setView(id)}
+            className={`rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap ${
+              view === id
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+      {view !== 'setup' && (
+        <main className="flex min-h-0 flex-1 flex-col px-4 pb-4 lg:px-6 lg:pb-6">
+          {view === 'chats' && <ChatsPanel key={chatId} initialId={chatId} />}
+          {view === 'orders' && (
+            <OrdersPanel
+              onOpenChat={(id) => {
+                setChatId(id);
+                setView('chats');
+              }}
+            />
+          )}
+          {view === 'insights' && <InsightsPanel />}
+        </main>
+      )}
+      {/* Stays mounted, so unsaved settings survive. */}
+      <main
+        hidden={view !== 'setup'}
+        className="flex min-h-0 flex-1 flex-col px-4 pb-4 lg:px-6 lg:pb-6"
+      >
+        <section className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <div
             role="tablist"
             aria-label="Bot configuration"
@@ -76,16 +128,15 @@ export function Workspace({ email }: { email: string }) {
           </Panel>
           <Panel id="settings" active={tab}>
             <SettingsForm bot={bot} />
+            <OrderApi bot={bot} />
             <DeleteBot bot={bot} />
           </Panel>
           <Panel id="embed" active={tab}>
             <EmbedCode />
           </Panel>
         </section>
-        <div className="h-[80dvh] min-h-0 min-w-0 lg:h-auto">
-          <Playground bot={bot} />
-        </div>
       </main>
+      <TryWidget bot={bot} showHint={view === 'setup'} />
     </div>
   );
 }

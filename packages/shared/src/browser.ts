@@ -10,5 +10,16 @@ export * from './live-speech.js';
 export * from './speech-recorder.js';
 export * from './store.js';
 export type { PublicBot } from './bots.js';
-export type { ChatRequest } from './chat.js';
-export type { VoiceSearchResponse, VoiceSession } from './voice.js';
+export type { ChatEvent, ChatRequest } from './chat.js';
+export type {
+  ChatAction,
+  CreateLead,
+  CreateLeadResponse,
+  FeedbackRequest,
+  CallTurn,
+} from './inbox.js';
+export type {
+  VoiceSearchResponse,
+  VoiceSession,
+  VoiceToolResponse,
+} from './voice.js';

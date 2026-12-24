@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import { expect, it } from 'vitest';
-import { Markdown } from './markdown';
+import { Markdown, PictureActions } from './markdown';
 
 function html(text: string): string {
   const root = document.createElement('div');
@@ -35,6 +35,23 @@ it('shows pictures and links, also bare ones', () => {
   expect(html('[shop](https://a.test) https://b.test/x.')).toBe(
     `<p><a href="https://a.test" ${attributes}>shop</a> <a href="https://b.test/x" ${attributes}>https://b.test/x</a>.</p>`,
   );
+});
+
+it('puts an order button on product pictures when the widget takes orders', () => {
+  const root = document.createElement('div');
+  const ordered: string[] = [];
+  render(
+    <PictureActions.Provider
+      value={{ label: 'Order', onOrder: (p) => ordered.push(p) }}
+    >
+      <Markdown text="![Blue Shoe](https://x.test/a.png) ![](https://x.test/b.png)" />
+    </PictureActions.Provider>,
+    root,
+  );
+  const buttons = root.querySelectorAll('button');
+  expect(buttons).toHaveLength(1);
+  buttons[0]?.click();
+  expect(ordered).toEqual(['Blue Shoe']);
 });
 
 it('never makes elements or script addresses from an untrusted answer', () => {

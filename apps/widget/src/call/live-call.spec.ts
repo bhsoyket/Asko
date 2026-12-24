@@ -1,4 +1,9 @@
-import { MicrophoneError, type VoiceSession } from '@asko/shared/browser';
+import {
+  type ChatAction,
+  MicrophoneError,
+  type VoiceSession,
+  type VoiceToolResponse,
+} from '@asko/shared/browser';
 import { describe, expect, it } from 'vitest';
 import { HttpError } from '../api';
 import type { CallAudio } from './audio';
@@ -67,15 +72,23 @@ function setup({
   startCall = async () => session,
   openAudio,
   search = async (_token: string, query: string) => [`found ${query}`],
+  runTool = async () => ({ response: { error: 'Unknown tool.' } }),
 }: {
   startCall?: () => Promise<VoiceSession>;
   openAudio?: () => Promise<CallAudio>;
   search?: (token: string, query: string) => Promise<string[]>;
+  runTool?: (
+    token: string,
+    name: string,
+    args: Record<string, unknown>,
+  ) => Promise<VoiceToolResponse>;
 } = {}) {
   const audio = new FakeAudio();
   const sockets: FakeSocket[] = [];
   const turns: [string, string][] = [];
   const searches: [string, string][] = [];
+  const unanswered: boolean[] = [];
+  const actions: ChatAction[] = [];
   const call = new LiveCall({
     startCall,
     openAudio: openAudio ?? (async () => audio),
@@ -88,7 +101,13 @@ function setup({
       sockets.push(socket);
       return socket;
     },
-    onTurn: (role, text) => turns.push([role, text]),
+    runTool,
+    onTurn: (role, text, turn) => {
+      turns.push([role, text]);
+      if (role === 'assistant') unanswered.push(turn.unanswered);
+      expect(turn.callToken).toBe('call-1');
+    },
+    onAction: (action) => actions.push(action),
   });
   const socket = () => sockets.at(-1)!;
   async function connected() {
@@ -96,7 +115,17 @@ function setup({
     socket().emit('open');
     socket().receive({ setupComplete: {} });
   }
-  return { call, audio, socket, sockets, turns, searches, connected };
+  return {
+    call,
+    audio,
+    socket,
+    sockets,
+    turns,
+    searches,
+    unanswered,
+    actions,
+    connected,
+  };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -220,6 +249,59 @@ describe('LiveCall', () => {
     socket().receive({ toolCallCancellation: { ids: ['c'] } });
     await settle();
     expect(socket().sent).toHaveLength(count);
+  });
+
+  it('runs the other tools on the API, shows their forms and notes what was not known', async () => {
+    const calls: [string, string, Record<string, unknown>][] = [];
+    const { socket, actions, unanswered, turns, connected } = setup({
+      runTool: async (token, name, args) => {
+        calls.push([token, name, args]);
+        return name === 'start_order'
+          ? {
+              response: { ok: true },
+              action: { kind: 'order', product: 'চপ্পল' },
+            }
+          : { response: { noted: true }, unanswered: true };
+      },
+    });
+    await connected();
+    socket().receive({
+      toolCall: {
+        functionCalls: [
+          { id: 'a', name: 'start_order', args: { product: 'চপ্পল' } },
+          { id: 'b', name: 'note_missing_info', args: { question: 'q' } },
+        ],
+      },
+    });
+    await settle();
+    expect(calls).toEqual([
+      ['call-1', 'start_order', { product: 'চপ্পল' }],
+      ['call-1', 'note_missing_info', { question: 'q' }],
+    ]);
+    expect(actions).toEqual([{ kind: 'order', product: 'চপ্পল' }]);
+    expect(socket().sent.at(-1)).toEqual({
+      toolResponse: {
+        functionResponses: [
+          { id: 'a', name: 'start_order', response: { ok: true } },
+          { id: 'b', name: 'note_missing_info', response: { noted: true } },
+        ],
+      },
+    });
+
+    socket().receive({
+      serverContent: {
+        outputTranscription: { text: 'জানা নেই' },
+        turnComplete: true,
+      },
+    });
+    socket().receive({
+      serverContent: {
+        outputTranscription: { text: 'আর কিছু?' },
+        turnComplete: true,
+      },
+    });
+    expect(turns.map(([, text]) => text)).toEqual(['জানা নেই', 'আর কিছু?']);
+    expect(unanswered).toEqual([true, false]);
   });
 
   it('tells Gemini when the visitor mutes, and hangs up cleanly', async () => {

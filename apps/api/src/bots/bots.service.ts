@@ -11,7 +11,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { asc, count, eq } from 'drizzle-orm';
+import { randomBytes } from 'node:crypto';
+import { asc, count, eq, sql } from 'drizzle-orm';
 import { ENV, type Env } from '../config/env.js';
 import type { Db } from '../db/client.js';
 import { DB } from '../db/db.module.js';
@@ -75,7 +76,23 @@ export class BotsService {
   async update(id: string, changes: UpdateBot): Promise<Bot> {
     const [row] = await this.db
       .update(bots)
-      .set(changes)
+      .set({
+        ...changes,
+        // The first address gets a secret, so the owner can check our requests.
+        ...(changes.orderApiUrl && {
+          orderApiSecret: sql`coalesce(nullif(${bots.orderApiSecret}, ''), ${newSecret()})`,
+        }),
+      })
+      .where(eq(bots.id, id))
+      .returning();
+    return toBot(row);
+  }
+
+  /** For when the old secret got out. */
+  async newOrderApiSecret(id: string): Promise<Bot> {
+    const [row] = await this.db
+      .update(bots)
+      .set({ orderApiSecret: newSecret() })
       .where(eq(bots.id, id))
       .returning();
     return toBot(row);
@@ -100,6 +117,14 @@ function toBot(row: typeof bots.$inferSelect | undefined): Bot {
     themeColor: row.themeColor,
     welcomeMessage: row.welcomeMessage,
     allowedSites: row.allowedSites,
+    whatsapp: row.whatsapp,
+    orderApiUrl: row.orderApiUrl,
+    orderApiSecret: row.orderApiSecret,
+    voice: row.voice,
     createdAt: row.createdAt.toISOString(),
   };
+}
+
+function newSecret(): string {
+  return `asko_${randomBytes(24).toString('base64url')}`;
 }

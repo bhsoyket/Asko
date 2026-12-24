@@ -37,15 +37,20 @@ export async function mountWidget({
   }
 
   const texts = textsFor(bot.welcomeMessage);
+  const saved = loadChat(botId);
   const session = new ChatSession({
     botId,
     open: api.chat,
     describeError: (code, cause) =>
       refusal(texts, cause) ?? (code === 'busy' ? texts.busy : texts.failed),
-    messages: loadChat(botId),
+    messages: saved.messages,
+    conversationId: saved.conversationId,
+    rate: api.rate,
   });
   session.subscribe(() => {
-    if (!session.streaming) saveChat(botId, session.get());
+    if (!session.streaming) {
+      saveChat(botId, session.get(), session.conversationId);
+    }
   });
 
   const root = host.attachShadow({ mode: 'open' });

@@ -5,19 +5,26 @@ import {
   botSiteSchema,
   type BotSummary,
   botSummarySchema,
-  type ChatRequest,
+  type ConversationFilter,
+  type ConversationPage,
+  conversationPageSchema,
   type CreateBot,
   type CreateTextSource,
   type CreateUrlSource,
-  healthResponseSchema,
+  type Insights,
+  insightsSchema,
+  type Lead,
+  type LeadKind,
+  leadSchema,
+  type LeadStatus,
   type Login,
   type ResetPassword,
   sessionSchema,
   type SignUp,
   type Source,
   sourceSchema,
-  type TranscribeRequest,
-  transcribeResponseSchema,
+  type StoredMessage,
+  storedMessageSchema,
   type UpdateBot,
   type Usage,
   usageSchema,
@@ -97,13 +104,7 @@ async function enter(
   return user;
 }
 
-/** For the calls that the widget makes too. They are open to every website. */
-const asVisitor = { credentials: 'omit' } as const;
-
 export const api = {
-  async health(): Promise<void> {
-    healthResponseSchema.parse(await (await request('/health')).json());
-  },
   async session(): Promise<User | null> {
     const res = await request('/auth/session');
     return sessionSchema.parse(await res.json()).user;
@@ -138,6 +139,58 @@ export const api = {
     const res = await request(`/bots/${botId}`, json('PATCH', changes));
     return botSchema.parse(await res.json());
   },
+  async newOrderApiSecret(botId: string): Promise<Bot> {
+    const res = await request(`/bots/${botId}/order-api-secret`, {
+      method: 'POST',
+    });
+    return botSchema.parse(await res.json());
+  },
+  async listConversations(
+    botId: string,
+    filter: ConversationFilter,
+    before?: string,
+  ): Promise<ConversationPage> {
+    const query = new URLSearchParams({ filter });
+    if (before) query.set('before', before);
+    const res = await request(`/bots/${botId}/conversations?${query}`);
+    return conversationPageSchema.parse(await res.json());
+  },
+  async conversation(
+    botId: string,
+    conversationId: string,
+  ): Promise<StoredMessage[]> {
+    const res = await request(`/bots/${botId}/conversations/${conversationId}`);
+    return storedMessageSchema.array().parse(await res.json());
+  },
+  async deleteConversation(botId: string, conversationId: string) {
+    await request(`/bots/${botId}/conversations/${conversationId}`, {
+      method: 'DELETE',
+    });
+  },
+  async insights(botId: string): Promise<Insights> {
+    const res = await request(`/bots/${botId}/insights`);
+    return insightsSchema.parse(await res.json());
+  },
+  async listLeads(botId: string, kind?: LeadKind): Promise<Lead[]> {
+    const res = await request(
+      `/bots/${botId}/leads${kind ? `?kind=${kind}` : ''}`,
+    );
+    return leadSchema.array().parse(await res.json());
+  },
+  /** A spreadsheet of every order and contact, for Excel or Google Sheets. */
+  async leadsCsv(botId: string): Promise<Blob> {
+    return (await request(`/bots/${botId}/leads.csv`)).blob();
+  },
+  async setLeadStatus(botId: string, leadId: string, status: LeadStatus) {
+    const res = await request(
+      `/bots/${botId}/leads/${leadId}`,
+      json('PATCH', { status }),
+    );
+    return leadSchema.parse(await res.json());
+  },
+  async deleteLead(botId: string, leadId: string): Promise<void> {
+    await request(`/bots/${botId}/leads/${leadId}`, { method: 'DELETE' });
+  },
   async listSites(botId: string): Promise<BotSite[]> {
     const res = await request(`/bots/${botId}/sites`);
     return botSiteSchema.array().parse(await res.json());
@@ -168,28 +221,5 @@ export const api = {
   },
   async deleteSource(botId: string, sourceId: string): Promise<void> {
     await request(`/bots/${botId}/sources/${sourceId}`, { method: 'DELETE' });
-  },
-  async transcribe(
-    body: TranscribeRequest,
-    signal: AbortSignal,
-  ): Promise<string> {
-    const res = await request('/transcribe', {
-      ...json('POST', body),
-      ...asVisitor,
-      signal,
-    });
-    return transcribeResponseSchema.parse(await res.json()).text;
-  },
-  async chat(
-    body: ChatRequest,
-    signal: AbortSignal,
-  ): Promise<ReadableStream<Uint8Array>> {
-    const res = await request('/chat-stream', {
-      ...json('POST', body),
-      ...asVisitor,
-      signal,
-    });
-    if (!res.body) throw new ApiError('The answer could not be read.');
-    return res.body;
   },
 };

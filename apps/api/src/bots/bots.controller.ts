@@ -75,6 +75,14 @@ export class BotsController {
     return this.service.update(botId, changes);
   }
 
+  @Post(':botId/order-api-secret')
+  @HttpCode(200)
+  newOrderApiSecret(
+    @Param('botId', { schema: botIdSchema }) botId: string,
+  ): Promise<Bot> {
+    return this.service.newOrderApiSecret(botId);
+  }
+
   @Delete(':botId')
   @HttpCode(204)
   remove(

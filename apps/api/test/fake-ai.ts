@@ -1,4 +1,9 @@
-import type { AiService, LiveCall, Prompt } from '../src/ai/ai.service.js';
+import type {
+  AiService,
+  LiveCall,
+  Prompt,
+  ToolBox,
+} from '../src/ai/ai.service.js';
 import { EMBEDDING_DIMENSIONS } from '../src/db/schema.js';
 
 type Ai = Pick<
@@ -22,6 +27,8 @@ export class FakeAi implements Ai {
   rewritten = '';
   speech = '';
   answer: string[] = [];
+  /** Tools the model calls before it answers. */
+  toolCalls: { name: string; args?: Record<string, unknown> }[] = [];
   failure: Error | undefined;
   /** When set, calls wait for it, so a test can look at the state halfway. */
   gate: Promise<void> | undefined;
@@ -33,6 +40,8 @@ export class FakeAi implements Ai {
   described: Buffer[] = [];
   heard: string[] = [];
   signal: AbortSignal | undefined;
+  tools: ToolBox | undefined;
+  toolResults: Record<string, unknown>[] = [];
   liveCalls: LiveCall[] = [];
 
   readonly liveModel = 'test-live';
@@ -75,9 +84,17 @@ export class FakeAi implements Ai {
     return this.rewritten;
   }
 
-  async *stream(prompt: Prompt, signal: AbortSignal): AsyncGenerator<string> {
+  async *stream(
+    prompt: Prompt,
+    signal: AbortSignal,
+    tools?: ToolBox,
+  ): AsyncGenerator<string> {
     this.prompt = prompt;
     this.signal = signal;
+    this.tools = tools;
+    for (const call of this.toolCalls) {
+      this.toolResults.push((await tools?.run(call.name, call.args)) ?? {});
+    }
     for (const piece of this.answer) {
       await this.gate;
       yield piece;

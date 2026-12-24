@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { botIdSchema } from './bots.js';
+import { chatActionSchema } from './inbox.js';
 
 /** POST /api/voice/session: starts a call with a bot. */
 export const voiceSessionRequestSchema = z.strictObject({ botId: botIdSchema });
@@ -26,6 +27,22 @@ export const voiceSearchRequestSchema = z.strictObject({
   query: z.string().trim().min(1).max(500),
 });
 export type VoiceSearchRequest = z.infer<typeof voiceSearchRequestSchema>;
+
+/** POST /api/voice/tool: any other tool that Gemini called during the call. */
+export const voiceToolRequestSchema = z.strictObject({
+  callToken: z.string().min(1).max(500),
+  name: z.string().min(1).max(64),
+  args: z.record(z.string(), z.unknown()).default({}),
+});
+export type VoiceToolRequest = z.input<typeof voiceToolRequestSchema>;
+
+export const voiceToolResponseSchema = z.object({
+  /** Goes back to Gemini as the function's result. */
+  response: z.record(z.string(), z.unknown()),
+  action: chatActionSchema.optional(),
+  unanswered: z.boolean().optional(),
+});
+export type VoiceToolResponse = z.infer<typeof voiceToolResponseSchema>;
 
 /** What the documents say, best match first. Empty when nothing came close. */
 export const voiceSearchResponseSchema = z.object({

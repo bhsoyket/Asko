@@ -108,4 +108,93 @@ describe('ChatSession', () => {
     ]);
     expect(new Set(session.get().map((m) => m.id)).size).toBe(4);
   });
+
+  it('keeps one conversation id until the chat is cleared', async () => {
+    const { session, requests } = setup();
+    await session.send('a');
+    await session.send('b');
+    const first = requests[0]?.conversationId;
+    expect(first).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    expect(requests[1]?.conversationId).toBe(first);
+    session.clear();
+    await session.send('c');
+    expect(requests[2]?.conversationId).not.toBe(first);
+  });
+
+  it('keeps forms and the saved id with the answer, and rates it', async () => {
+    const rated: [string, number, number][] = [];
+    let failing = false;
+    const session = new ChatSession({
+      botId,
+      open: async () =>
+        new Blob([
+          [
+            { type: 'token', text: 'ফর্মটা পূরণ করুন।' },
+            { type: 'action', action: { kind: 'order', product: 'Boot' } },
+            { type: 'saved', id: 7 },
+            { type: 'done' },
+          ]
+            .map((e) => `data: ${JSON.stringify(e)}\n\n`)
+            .join(''),
+        ]).stream(),
+      describeError: (code) => code,
+      conversationId: '11111111-1111-4111-8111-111111111111',
+      rate: async (conversationId, messageId, value) => {
+        if (failing) throw new Error('offline');
+        rated.push([conversationId, messageId, value]);
+      },
+    });
+    await session.send('নেব');
+    const answer = session.get()[1]!;
+    expect(answer).toMatchObject({
+      content: 'ফর্মটা পূরণ করুন।',
+      actions: [{ kind: 'order', product: 'Boot' }],
+      savedId: 7,
+    });
+
+    await session.rate(answer.id, 1);
+    expect(session.get()[1]?.feedback).toBe(1);
+    await session.rate(answer.id, 1);
+    expect(session.get()[1]?.feedback).toBeUndefined();
+    failing = true;
+    await session.rate(answer.id, -1);
+    expect(session.get()[1]?.feedback).toBeUndefined();
+    expect(rated).toEqual([
+      ['11111111-1111-4111-8111-111111111111', 7, 1],
+      ['11111111-1111-4111-8111-111111111111', 7, 0],
+    ]);
+
+    session.markActionDone(answer.id, 'A-1001');
+    expect(session.get()[1]).toMatchObject({
+      actionDone: true,
+      actionCode: 'A-1001',
+    });
+  });
+
+  it('lets a changed order replace the form that was not sent yet', () => {
+    const { session } = setup();
+    session.showAction({ kind: 'order', product: 'Boot', details: '42' });
+    session.showAction({ kind: 'contact' });
+    session.showAction({ kind: 'order', product: 'Boot', quantity: 2 });
+    const [first, contact, second] = session.get();
+    expect(first?.actionReplaced).toBe(true);
+    expect(contact?.actionReplaced).toBeUndefined();
+    expect(second?.actionReplaced).toBeUndefined();
+
+    session.markActionDone(second!.id, 'A-1002');
+    session.showAction({ kind: 'order', product: 'Sandal' });
+    expect(session.get()[2]?.actionReplaced).toBeUndefined();
+  });
+
+  it('shows a form on its own, which is not sent as history', async () => {
+    const { session, requests } = setup();
+    session.showAction({ kind: 'contact' });
+    expect(session.get()).toMatchObject([
+      { role: 'assistant', content: '', actions: [{ kind: 'contact' }] },
+    ]);
+    await session.send('হ্যালো');
+    expect(requests[0]?.history).toEqual([]);
+  });
 });

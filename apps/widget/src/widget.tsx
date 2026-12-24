@@ -4,12 +4,14 @@ import {
   textColorOn,
 } from '@asko/shared/browser';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { Action } from './actions';
 import type { Api } from './api';
 import { openCallAudio } from './call/audio';
 import { CallPanel } from './call/call-panel';
 import { LiveCall } from './call/live-call';
 import { ChatInput } from './chat-input';
 import { Icon } from './icons';
+import { PictureActions } from './markdown';
 import { Message } from './message';
 import type { Texts } from './texts';
 import { useStore } from './use-store';
@@ -99,13 +101,35 @@ function ChatWindow({
       new LiveCall({
         startCall: api.startCall,
         search: api.searchForCall,
+        runTool: api.runCallTool,
         openAudio: openCallAudio,
-        onTurn: (role, text) => {
+        onTurn: (role, text, { callToken, unanswered }) => {
           followEnd.current = true;
           session.add(role, text);
+          // Kept for the shop's inbox. A lost turn is no reason to stop the call.
+          void api
+            .saveCallTurn({
+              callToken,
+              conversationId: session.conversationId,
+              role,
+              content: text,
+              unanswered,
+            })
+            .catch(() => {});
+        },
+        onAction: (action) => {
+          followEnd.current = true;
+          session.showAction(action);
         },
       }),
   );
+  const [pictureActions] = useState(() => ({
+    label: texts.orderThis,
+    onOrder: (product: string) => {
+      followEnd.current = true;
+      session.showAction({ kind: 'order', product });
+    },
+  }));
   const { phase } = useStore(call);
 
   // A call in a closed window would go on talking unseen.
@@ -185,16 +209,33 @@ function ChatWindow({
             content: bot.welcomeMessage,
           }}
         />
-        {messages.map((message, i) => (
-          <Message
-            key={message.id}
-            texts={texts}
-            message={message}
-            onRetry={
-              i === messages.length - 1 ? () => void session.retry() : undefined
-            }
-          />
-        ))}
+        <PictureActions.Provider value={pictureActions}>
+          {messages.map((message, i) => (
+            <Message
+              key={message.id}
+              texts={texts}
+              message={message}
+              onRetry={
+                i === messages.length - 1
+                  ? () => void session.retry()
+                  : undefined
+              }
+              onRate={(value) => void session.rate(message.id, value)}
+              actions={message.actions?.map((action) => (
+                <Action
+                  action={action}
+                  done={message.actionDone === true}
+                  code={message.actionCode}
+                  replaced={message.actionReplaced}
+                  texts={texts}
+                  conversationId={session.conversationId}
+                  sendLead={api.sendLead}
+                  onDone={(code) => session.markActionDone(message.id, code)}
+                />
+              ))}
+            />
+          ))}
+        </PictureActions.Provider>
       </div>
       {phase !== 'idle' ? (
         <CallPanel call={call} texts={texts} />

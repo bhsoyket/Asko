@@ -1,7 +1,9 @@
 import {
+  type ChatAction,
   MicrophoneError,
   Store,
   type VoiceSession,
+  type VoiceToolResponse,
 } from '@asko/shared/browser';
 import { HttpError } from '../api';
 import type { CallAudio } from './audio';
@@ -50,9 +52,23 @@ export interface LiveCallOptions {
   startCall: () => Promise<VoiceSession>;
   search: (callToken: string, query: string) => Promise<string[]>;
   openAudio: () => Promise<CallAudio>;
+  /** Every tool but the search: the order form, a person to talk to… */
+  runTool: (
+    callToken: string,
+    name: string,
+    args: Record<string, unknown>,
+  ) => Promise<VoiceToolResponse>;
   connect?: (url: string) => CallSocket;
   /** Each finished turn, so it shows in the chat and a typed question can follow. */
-  onTurn: (role: 'user' | 'assistant', text: string) => void;
+  onTurn: (role: 'user' | 'assistant', text: string, turn: TurnInfo) => void;
+  /** A form or button a tool asked for, shown in the chat during the call. */
+  onAction: (action: ChatAction) => void;
+}
+
+export interface TurnInfo {
+  callToken: string;
+  /** The bot said it did not know. */
+  unanswered: boolean;
 }
 
 /** What a message from Gemini says, read by hand so that zod is not needed. */
@@ -74,7 +90,7 @@ interface ServerContent {
 interface FunctionCall {
   id: string | undefined;
   name: string;
-  query: unknown;
+  args: Record<string, unknown>;
 }
 
 const IDLE: CallState = { phase: 'idle', muted: false, caption: '' };
@@ -87,6 +103,9 @@ export class LiveCall extends Store<CallState> {
   private attempt = 0;
   private heard = '';
   private said = '';
+  private callToken = '';
+  /** Whether a tool said, during this turn, that the answer is not known. */
+  private unanswered = false;
   private readonly cancelled = new Set<string>();
 
   constructor(private readonly options: LiveCallOptions) {
@@ -155,6 +174,7 @@ export class LiveCall extends Store<CallState> {
       `${LIVE_URL}?access_token=${encodeURIComponent(session.liveToken)}`,
     );
     this.socket = socket;
+    this.callToken = session.callToken;
     let ready = false;
     const current = () => attempt === this.attempt;
 
@@ -217,8 +237,10 @@ export class LiveCall extends Store<CallState> {
   ) {
     const attempt = this.attempt;
     const responses = await Promise.all(
-      functionCalls.map(async ({ id, name, query }) => {
-        if (name !== SEARCH_TOOL || typeof query !== 'string') {
+      functionCalls.map(async ({ id, name, args }) => {
+        if (name !== SEARCH_TOOL) return this.runTool(id, name, args, session);
+        const { query } = args;
+        if (typeof query !== 'string') {
           return { id, name, response: { error: 'Unknown tool.' } };
         }
         try {
@@ -240,15 +262,45 @@ export class LiveCall extends Store<CallState> {
     }
   }
 
+  private async runTool(
+    id: string | undefined,
+    name: string,
+    args: Record<string, unknown>,
+    session: VoiceSession,
+  ) {
+    const attempt = this.attempt;
+    try {
+      const result = await this.options.runTool(session.callToken, name, args);
+      if (attempt === this.attempt) {
+        if (result.unanswered) this.unanswered = true;
+        if (result.action) this.options.onAction(result.action);
+      }
+      return { id, name, response: result.response };
+    } catch {
+      return {
+        id,
+        name,
+        response: { error: 'This is not available right now.' },
+      };
+    }
+  }
+
   /** The visitor's words come first, also when Gemini wrote them down late. */
   private endTurn() {
     const heard = this.heard.trim();
     const said = this.said.trim();
+    const turn = { callToken: this.callToken, unanswered: false };
     this.heard = '';
     this.said = '';
     // Gemini sometimes writes Bangla or English speech in Hindi letters.
-    if (heard && !HINDI.test(heard)) this.options.onTurn('user', heard);
-    if (said) this.options.onTurn('assistant', said);
+    if (heard && !HINDI.test(heard)) this.options.onTurn('user', heard, turn);
+    if (said) {
+      this.options.onTurn('assistant', said, {
+        ...turn,
+        unanswered: this.unanswered,
+      });
+      this.unanswered = false;
+    }
   }
 
   private send(message: object) {
@@ -316,7 +368,7 @@ function parse(data: unknown): ServerMessage | undefined {
       (call) => ({
         id: text(get(call, 'id')) || undefined,
         name: text(get(call, 'name')),
-        query: get(get(call, 'args'), 'query'),
+        args: record(get(call, 'args')),
       }),
     ),
     cancelled: list(get(get(json, 'toolCallCancellation'), 'ids'))
@@ -329,6 +381,12 @@ function get(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null
     ? Reflect.get(value, key)
     : undefined;
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value))
+    : {};
 }
 
 function list(value: unknown): unknown[] {

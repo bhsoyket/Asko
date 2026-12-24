@@ -1,6 +1,15 @@
-import type { ChunkImage, SourceStatus, SourceType } from '@asko/shared';
+import type {
+  ChunkImage,
+  LeadKind,
+  LeadStatus,
+  MessageChannel,
+  SourceStatus,
+  SourceType,
+} from '@asko/shared';
 import { sql } from 'drizzle-orm';
 import {
+  bigserial,
+  boolean,
   check,
   foreignKey,
   index,
@@ -9,6 +18,7 @@ import {
   pgTable,
   primaryKey,
   serial,
+  smallint,
   text,
   timestamp,
   unique,
@@ -127,6 +137,14 @@ export const bots = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    /** Given to a customer who wants to talk to a person. Empty means none. */
+    whatsapp: varchar('whatsapp', { length: 20 }).notNull().default(''),
+    /** The owner's own server, asked about order status and stock. Empty means none. */
+    orderApiUrl: text('order_api_url').notNull().default(''),
+    /** Signs each request to orderApiUrl, so the owner knows it comes from Asko. */
+    orderApiSecret: text('order_api_secret').notNull().default(''),
+    /** The voice of calls, one of LIVE_VOICES, so every call sounds the same. */
+    voice: varchar('voice', { length: 30 }).notNull().default('Kore'),
     createdAt: createdAt(),
   },
   (t) => [index('bots_owner_id_idx').on(t.ownerId)],
@@ -197,6 +215,113 @@ export const knowledgeChunks = pgTable(
     index('knowledge_chunks_embedding_idx').using(
       'hnsw',
       t.embedding.op('vector_cosine_ops'),
+    ),
+  ],
+);
+
+/**
+ * One chat or call of a visitor. The widget chooses the id, a random UUID that only
+ * that visitor knows, so it can add to the conversation without an account.
+ */
+export const conversations = pgTable(
+  'conversations',
+  {
+    id: uuid('id').primaryKey(),
+    botId: uuid('bot_id')
+      .notNull()
+      .references(() => bots.id, { onDelete: 'cascade' }),
+    /** The website it came from. Empty when the request named none. */
+    site: varchar('site', { length: 253 }).notNull().default(''),
+    /** The owner's own test chat in the dashboard. */
+    test: boolean('test').notNull().default(false),
+    messageCount: integer('message_count').notNull().default(0),
+    startedAt: createdAt(),
+    lastMessageAt: timestamp('last_message_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('conversations_bot_id_last_message_at_idx').on(
+      t.botId,
+      t.lastMessageAt,
+    ),
+  ],
+);
+
+export const messages = pgTable(
+  'messages',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    /** Also here, so that counting for a bot needs no join. */
+    botId: uuid('bot_id').notNull(),
+    role: varchar('role', { length: 10 })
+      .$type<'user' | 'assistant'>()
+      .notNull(),
+    content: text('content').notNull(),
+    channel: varchar('channel', { length: 10 })
+      .$type<MessageChannel>()
+      .notNull()
+      .default('text'),
+    hasPhoto: boolean('has_photo').notNull().default(false),
+    /** The bot did not find the answer in the documents. */
+    unanswered: boolean('unanswered').notNull().default(false),
+    /** 1 for 👍, -1 for 👎, from the visitor. */
+    feedback: smallint('feedback'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('messages_conversation_id_idx').on(t.conversationId, t.id),
+    index('messages_bot_id_created_at_idx').on(t.botId, t.createdAt),
+    check('messages_role_check', sql`${t.role} in ('user', 'assistant')`),
+    check('messages_channel_check', sql`${t.channel} in ('text', 'call')`),
+    check('messages_feedback_check', sql`${t.feedback} in (1, -1)`),
+  ],
+);
+
+/** An order, or a request to be contacted by a person. */
+export const leads = pgTable(
+  'leads',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    botId: uuid('bot_id')
+      .notNull()
+      .references(() => bots.id, { onDelete: 'cascade' }),
+    conversationId: uuid('conversation_id').references(() => conversations.id, {
+      onDelete: 'set null',
+    }),
+    kind: varchar('kind', { length: 10 }).$type<LeadKind>().notNull(),
+    /** Counts up for each bot from 1001. The customer gets it as A-1001. */
+    number: integer('number').notNull(),
+    status: varchar('status', { length: 20 })
+      .$type<LeadStatus>()
+      .notNull()
+      .default('new'),
+    name: varchar('name', { length: 100 }).notNull(),
+    phone: varchar('phone', { length: 30 }).notNull().default(''),
+    email: varchar('email', { length: 254 }).notNull().default(''),
+    address: text('address').notNull().default(''),
+    product: varchar('product', { length: 200 }).notNull().default(''),
+    quantity: integer('quantity'),
+    /** Size, colour or other choice of an order; what exactly a booking is for. */
+    details: varchar('details', { length: 200 }).notNull().default(''),
+    /** The day a booking is for, as YYYY-MM-DD. Empty for orders and contacts. */
+    date: varchar('date', { length: 10 }).notNull().default(''),
+    note: text('note').notNull().default(''),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('leads_bot_id_created_at_idx').on(t.botId, t.createdAt),
+    unique('leads_bot_id_number_unique').on(t.botId, t.number),
+    check(
+      'leads_kind_check',
+      sql`${t.kind} in ('order', 'booking', 'contact')`,
+    ),
+    check(
+      'leads_status_check',
+      sql`${t.status} in ('new', 'in_progress', 'done', 'cancelled')`,
     ),
   ],
 );

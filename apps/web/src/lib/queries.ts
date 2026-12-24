@@ -1,12 +1,20 @@
 import type {
   Bot,
   BotSummary,
+  ConversationFilter,
   CreateBot,
+  Lead,
+  LeadStatus,
   Login,
   ResetPassword,
   User,
 } from '@asko/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { createContext, useContext } from 'react';
 import { api } from './api';
 
@@ -118,15 +126,105 @@ export function useDeleteBot() {
   });
 }
 
+function putBot(client: ReturnType<typeof useQueryClient>, bot: Bot) {
+  client.setQueryData<BotSummary[]>(botsKey, (bots) =>
+    bots?.map((b) => (b.id === bot.id ? { ...b, ...bot } : b)),
+  );
+}
+
 export function useUpdateBot() {
   const client = useQueryClient();
   const { id } = useCurrentBot();
   return useMutation({
     mutationFn: (changes: Parameters<typeof api.updateBot>[1]) =>
       api.updateBot(id, changes),
-    onSuccess: (bot) =>
-      client.setQueryData<BotSummary[]>(botsKey, (bots) =>
-        bots?.map((b) => (b.id === bot.id ? { ...b, ...bot } : b)),
+    onSuccess: (bot) => putBot(client, bot),
+  });
+}
+
+/** The old secret stops working at once, so the shop must change it too. */
+export function useNewOrderApiSecret() {
+  const client = useQueryClient();
+  const { id } = useCurrentBot();
+  return useMutation({
+    mutationFn: () => api.newOrderApiSecret(id),
+    onSuccess: (bot) => putBot(client, bot),
+  });
+}
+
+const inboxKey = (botId: string) => ['inbox', botId];
+
+export function useConversations(filter: ConversationFilter) {
+  const { id } = useCurrentBot();
+  return useInfiniteQuery({
+    queryKey: [...inboxKey(id), 'list', filter],
+    queryFn: ({ pageParam }) => api.listConversations(id, filter, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.next ?? undefined,
+    refetchInterval: 30_000,
+  });
+}
+
+export function useConversation(conversationId: string | undefined) {
+  const { id } = useCurrentBot();
+  return useQuery({
+    queryKey: [...inboxKey(id), 'messages', conversationId],
+    queryFn: () => api.conversation(id, conversationId ?? ''),
+    enabled: conversationId !== undefined,
+  });
+}
+
+export function useDeleteConversation() {
+  const client = useQueryClient();
+  const { id } = useCurrentBot();
+  return useMutation({
+    mutationFn: (conversationId: string) =>
+      api.deleteConversation(id, conversationId),
+    onSettled: () => client.invalidateQueries({ queryKey: inboxKey(id) }),
+  });
+}
+
+export function useInsights() {
+  const { id } = useCurrentBot();
+  return useQuery({
+    queryKey: [...inboxKey(id), 'insights'],
+    queryFn: () => api.insights(id),
+  });
+}
+
+const leadsKey = (botId: string) => ['leads', botId];
+
+/** New orders come in while the page is open. */
+export function useLeads() {
+  const { id } = useCurrentBot();
+  return useQuery({
+    queryKey: leadsKey(id),
+    queryFn: () => api.listLeads(id),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useSetLeadStatus() {
+  const client = useQueryClient();
+  const { id } = useCurrentBot();
+  return useMutation({
+    mutationFn: ({ leadId, status }: { leadId: string; status: LeadStatus }) =>
+      api.setLeadStatus(id, leadId, status),
+    onSuccess: (lead) =>
+      client.setQueryData<Lead[]>(leadsKey(id), (leads) =>
+        leads?.map((l) => (l.id === lead.id ? lead : l)),
+      ),
+  });
+}
+
+export function useDeleteLead() {
+  const client = useQueryClient();
+  const { id } = useCurrentBot();
+  return useMutation({
+    mutationFn: (leadId: string) => api.deleteLead(id, leadId),
+    onSuccess: (_, leadId) =>
+      client.setQueryData<Lead[]>(leadsKey(id), (leads) =>
+        leads?.filter((l) => l.id !== leadId),
       ),
   });
 }
@@ -151,17 +249,4 @@ export function useSourceMutation<T>(
     mutationFn: (input: T) => change(id, input),
     onSettled: () => client.invalidateQueries({ queryKey: sourcesKey(id) }),
   });
-}
-
-export function useOnline(): boolean {
-  const { isSuccess, isError } = useQuery({
-    queryKey: ['health'],
-    queryFn: async () => {
-      await api.health();
-      return true;
-    },
-    refetchInterval: 15_000,
-    retry: false,
-  });
-  return isSuccess && !isError;
 }

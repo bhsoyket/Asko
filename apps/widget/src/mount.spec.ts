@@ -80,6 +80,7 @@ it('chats inside a shadow root, in the language of the welcome message', async (
     botId,
     message: 'দাম কত?',
     history: [],
+    conversationId: expect.stringMatching(/^[\da-f-]{36}$/),
   });
 });
 

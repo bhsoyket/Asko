@@ -1,4 +1,5 @@
 import {
+  callTurnSchema,
   messageLanguage,
   type VoiceSearchRequest,
   voiceSearchRequestSchema,
@@ -6,6 +7,8 @@ import {
   type VoiceSession,
   type VoiceSessionRequest,
   voiceSessionRequestSchema,
+  voiceToolRequestSchema,
+  type VoiceToolResponse,
 } from '@asko/shared';
 import {
   Body,
@@ -17,12 +20,16 @@ import {
   Ip,
   Post,
 } from '@nestjs/common';
+import type { z } from 'zod';
 import { AiService } from '../ai/ai.service.js';
 import { RateLimitError } from '../ai/retry.js';
 import { Public } from '../auth/auth.guard.js';
 import { BotsService } from '../bots/bots.service.js';
 import { SiteGuard } from '../bots/site-guard.js';
+import { todayInDhaka } from '../chat/prompts.js';
 import { RetrievalService } from '../chat/retrieval.service.js';
+import { ConversationsService } from '../inbox/conversations.service.js';
+import { ToolsService } from '../inbox/tools.service.js';
 import { VisitorLimiter } from '../limits/visitor-limiter.js';
 import { UsageService } from '../usage/usage.service.js';
 import { CallTokens } from './call-tokens.js';
@@ -51,6 +58,8 @@ export class VoiceController {
     private readonly usage: UsageService,
     private readonly sites: SiteGuard,
     private readonly calls: CallTokens,
+    private readonly tools: ToolsService,
+    private readonly conversations: ConversationsService,
   ) {}
 
   @Post('session')
@@ -72,8 +81,10 @@ export class VoiceController {
         system: voiceInstructions({
           ownerInstructions: bot.systemPrompt,
           language: messageLanguage(bot.welcomeMessage) ?? 'English',
+          today: todayInDhaka(),
         }),
-        tools: [searchTool],
+        tools: [searchTool, ...this.tools.declarations(bot)],
+        voice: bot.voice,
         endsAt,
       }),
     );
@@ -100,6 +111,40 @@ export class VoiceController {
       this.retrieval.search(bot.id, request.query),
     );
     return { results: searchResults(chunks) };
+  }
+
+  /** Ordering, a person to talk to, the shop's own system: as in the chat. */
+  @Post('tool')
+  @HttpCode(200)
+  async tool(
+    @Body({ schema: voiceToolRequestSchema })
+    request: z.output<typeof voiceToolRequestSchema>,
+    @Ip() ip: string,
+    @Headers('origin') origin: string | undefined,
+  ): Promise<VoiceToolResponse> {
+    const bot = await this.bots.get(this.calls.botOf(request.callToken));
+    await this.sites.check(bot, origin);
+    this.visitors.check(ip, bot.id);
+    return this.tools.run(bot, request.name, request.args);
+  }
+
+  /** Keeps each turn with the visitor's chat, for the owner to read. */
+  @Post('turn')
+  @HttpCode(204)
+  async turn(
+    @Body({ schema: callTurnSchema }) turn: z.output<typeof callTurnSchema>,
+    @Headers('origin') origin: string | undefined,
+  ): Promise<void> {
+    const botId = this.calls.botOf(turn.callToken);
+    if (!(await this.conversations.open(botId, turn.conversationId, origin))) {
+      return;
+    }
+    await this.conversations.add(botId, turn.conversationId, {
+      role: turn.role,
+      content: turn.content,
+      channel: 'call',
+      unanswered: turn.role === 'assistant' && turn.unanswered,
+    });
   }
 
   /** What failed does not count. */

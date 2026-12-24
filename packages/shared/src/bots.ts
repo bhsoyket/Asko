@@ -5,6 +5,30 @@ export const DEFAULT_BOT_ID = '00000000-0000-4000-8000-000000000001';
 
 export const botIdSchema = z.uuid();
 
+/** Voices of Gemini Live that a bot can speak with on calls. */
+export const LIVE_VOICES = [
+  'Kore',
+  'Aoede',
+  'Leda',
+  'Zephyr',
+  'Charon',
+  'Orus',
+  'Puck',
+  'Fenrir',
+] as const;
+export type LiveVoice = (typeof LIVE_VOICES)[number];
+export const LIVE_VOICE_LABELS: Record<LiveVoice, string> = {
+  Kore: 'Kore (woman, firm)',
+  Aoede: 'Aoede (woman, light)',
+  Leda: 'Leda (woman, young)',
+  Zephyr: 'Zephyr (woman, bright)',
+  Charon: 'Charon (man, calm)',
+  Orus: 'Orus (man, firm)',
+  Puck: 'Puck (man, cheerful)',
+  Fenrir: 'Fenrir (man, lively)',
+};
+const liveVoiceSchema = z.enum(LIVE_VOICES);
+
 export const botSchema = z.object({
   id: botIdSchema,
   name: z.string(),
@@ -13,6 +37,13 @@ export const botSchema = z.object({
   welcomeMessage: z.string(),
   /** Websites that may show the chat. Empty means every website. */
   allowedSites: z.array(z.string()),
+  /** Given to a customer who wants to talk to a person. Empty means none. */
+  whatsapp: z.string(),
+  /** The owner's server for order status and stock. Empty means none. */
+  orderApiUrl: z.string(),
+  /** Signs the requests to orderApiUrl. Only the owner sees it. */
+  orderApiSecret: z.string(),
+  voice: z.string(),
   createdAt: z.iso.datetime(),
 });
 export type Bot = z.infer<typeof botSchema>;
@@ -103,6 +134,28 @@ export const updateBotSchema = z
       .regex(/^#[0-9a-f]{6}$/i, 'Use a colour like #2563EB'),
     welcomeMessage: z.string().trim().min(1).max(500),
     allowedSites: allowedSitesSchema,
+    whatsapp: z.union([
+      z.literal(''),
+      z
+        .string()
+        .trim()
+        .transform((number) => number.replace(/[\s-]/g, ''))
+        .pipe(
+          z
+            .string()
+            .regex(
+              /^\+?\d{8,15}$/,
+              'Write the WhatsApp number with the country code, such as +8801712345678.',
+            ),
+        ),
+    ]),
+    orderApiUrl: z.union([
+      z.literal(''),
+      z
+        .url({ protocol: /^https$/, error: 'Use an https:// address.' })
+        .max(500),
+    ]),
+    voice: liveVoiceSchema,
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, 'Nothing to update');

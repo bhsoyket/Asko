@@ -57,6 +57,20 @@
       "when": 1797078973176,
       "tag": "0007_storage_folders",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798127117323,
+      "tag": "0008_conversations_and_leads",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798132725177,
+      "tag": "0009_bookings_codes_voice",
+      "breakpoints": true
     }
   ]
 }

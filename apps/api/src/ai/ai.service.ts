@@ -51,10 +51,24 @@ export interface Prompt {
   contents: Content[];
 }
 
+/** Functions that the model may call while it answers. */
+export interface ToolBox {
+  declarations: FunctionDeclaration[];
+  run: (
+    name: string | undefined,
+    args: Record<string, unknown> | undefined,
+  ) => Promise<Record<string, unknown>>;
+}
+
+/** An order form, then perhaps a look into the shop's system, then the answer. */
+const MAX_TOOL_ROUNDS = 3;
+
 /** What a call is allowed to do. Gemini holds the browser to it. */
 export interface LiveCall {
   system: string;
   tools: FunctionDeclaration[];
+  /** A prebuilt voice. Set, so that every call of a bot sounds the same. */
+  voice: string;
   /** Gemini ends the call then. */
   endsAt: Date;
 }
@@ -182,6 +196,11 @@ export class AiService {
                 responseModalities: [Modality.AUDIO],
                 systemInstruction: call.system,
                 tools: [{ functionDeclarations: call.tools }],
+                speechConfig: {
+                  voiceConfig: {
+                    prebuiltVoiceConfig: { voiceName: call.voice },
+                  },
+                },
                 // The words go into the chat, so the visitor can read them later.
                 // Without the hint, Bangla and English were written in Hindi letters.
                 inputAudioTranscription: { languageCodes: LIVE_LANGUAGES },
@@ -210,26 +229,63 @@ export class AiService {
     return response.text?.trim() ?? '';
   }
 
-  /** Yields the answer piece by piece as Gemini writes it. */
-  async *stream(prompt: Prompt, signal: AbortSignal): AsyncGenerator<string> {
-    const chunks = await withRetry(
-      () =>
-        this.client.models.generateContentStream({
-          model: this.env.GEMINI_CHAT_MODEL,
-          contents: prompt.contents,
-          config: {
-            systemInstruction: prompt.system,
-            maxOutputTokens: MAX_ANSWER_TOKENS,
-            // LOW misread "within 7 days" in every test. With a price limit over a
-            // long list, LOW also wrote its comparing into the answer.
-            thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
-            abortSignal: signal,
-          },
-        }),
-      INTERACTIVE,
-    );
-    for await (const chunk of chunks) {
-      if (chunk.text) yield chunk.text;
+  /**
+   * Yields the answer piece by piece as Gemini writes it. When Gemini calls one of the
+   * tools, its result goes back to Gemini, which then goes on with the answer.
+   */
+  async *stream(
+    prompt: Prompt,
+    signal: AbortSignal,
+    tools?: ToolBox,
+  ): AsyncGenerator<string> {
+    const contents = [...prompt.contents];
+    for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+      // The last round has no tools, so that it ends with words.
+      const offered = tools && round < MAX_TOOL_ROUNDS ? tools : undefined;
+      const chunks = await withRetry(
+        () =>
+          this.client.models.generateContentStream({
+            model: this.env.GEMINI_CHAT_MODEL,
+            contents,
+            config: {
+              systemInstruction: prompt.system,
+              maxOutputTokens: MAX_ANSWER_TOKENS,
+              // LOW misread "within 7 days" in every test. With a price limit over a
+              // long list, LOW also wrote its comparing into the answer.
+              thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
+              ...(offered && {
+                tools: [{ functionDeclarations: offered.declarations }],
+              }),
+              abortSignal: signal,
+            },
+          }),
+        INTERACTIVE,
+      );
+      // All of them, thoughts too: Gemini needs its own signed parts back.
+      const parts: Part[] = [];
+      for await (const chunk of chunks) {
+        for (const part of chunk.candidates?.[0]?.content?.parts ?? []) {
+          parts.push(part);
+          if (part.text && !part.thought) yield part.text;
+        }
+      }
+      const calls = parts.flatMap((part) =>
+        part.functionCall ? [part.functionCall] : [],
+      );
+      if (calls.length === 0 || !offered) return;
+      contents.push({ role: 'model', parts });
+      contents.push({
+        role: 'user',
+        parts: await Promise.all(
+          calls.map(async (call) => ({
+            functionResponse: {
+              id: call.id,
+              name: call.name,
+              response: await offered.run(call.name, call.args),
+            },
+          })),
+        ),
+      });
     }
   }
 

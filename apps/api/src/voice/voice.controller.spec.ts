@@ -78,7 +78,15 @@ describe('voice calls', () => {
 
     const [locked] = ai.liveCalls;
     expect(locked?.endsAt.toISOString()).toBe(call.endsAt);
-    expect(locked?.tools.map((t) => t.name)).toEqual([SEARCH_TOOL]);
+    expect(locked?.tools.map((t) => t.name)).toEqual([
+      SEARCH_TOOL,
+      'note_missing_info',
+      'start_order',
+      'start_booking',
+      'contact_person',
+      'check_status',
+    ]);
+    expect(locked?.voice).toBe('Kore');
     expect(locked?.system).toContain('Be brief.');
     expect(locked?.system).toContain('in Bangla');
   });
@@ -95,7 +103,10 @@ describe('voice calls', () => {
     }).expect(200);
     expect(res.headers['access-control-allow-origin']).toBe('*');
     // Pictures are no use on a call.
-    expect(res.body).toEqual({ results: ['Peshawari Chappal: 2450 BDT'] });
+    // Each price comes with its words, so that it is said right.
+    expect(res.body).toEqual({
+      results: ['Peshawari Chappal: 2450 BDT (দুই হাজার চারশো পঞ্চাশ)'],
+    });
     expect(ai.queries).toHaveLength(1);
   });
 

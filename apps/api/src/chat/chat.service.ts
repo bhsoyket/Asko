@@ -1,7 +1,15 @@
-import type { Bot, ChatEvent, ChatMessage, ChatRequest } from '@asko/shared';
+import type {
+  Bot,
+  ChatAction,
+  ChatEvent,
+  ChatMessage,
+  ChatRequest,
+} from '@asko/shared';
 import { Injectable, Logger } from '@nestjs/common';
 import { AiService } from '../ai/ai.service.js';
 import { RateLimitError } from '../ai/retry.js';
+import { ConversationsService } from '../inbox/conversations.service.js';
+import { ToolsService } from '../inbox/tools.service.js';
 import { filterImages } from './image-filter.js';
 import { answerPrompt, imageQueryPrompt, rewritePrompt } from './prompts.js';
 import { RetrievalService } from './retrieval.service.js';
@@ -15,6 +23,8 @@ export class ChatService {
   constructor(
     private readonly ai: AiService,
     private readonly retrieval: RetrievalService,
+    private readonly conversations: ConversationsService,
+    private readonly tools: ToolsService,
   ) {}
 
   /** Never throws: a failure becomes the last event of the stream. */
@@ -23,7 +33,9 @@ export class ChatService {
     request: ChatRequest,
     image: Buffer | undefined,
     signal: AbortSignal,
+    origin?: string,
   ): AsyncGenerator<ChatEvent> {
+    const kept = await this.keep(bot.id, request, image, origin);
     try {
       const history = recent(request.history);
       const query = await this.searchQuery(
@@ -35,6 +47,8 @@ export class ChatService {
       const chunks = image
         ? await this.retrieval.searchByPhoto(bot.id, query)
         : await this.retrieval.search(bot.id, query);
+      const actions: ChatAction[] = [];
+      let unanswered = false;
       const pieces = this.ai.stream(
         answerPrompt({
           ownerInstructions: bot.systemPrompt,
@@ -44,17 +58,39 @@ export class ChatService {
           chunks,
         }),
         signal,
+        {
+          declarations: this.tools.declarations(bot),
+          run: async (name, args) => {
+            const result = await this.tools.run(bot, name, args);
+            if (result.action) actions.push(result.action);
+            if (result.unanswered) unanswered = true;
+            return result.response;
+          },
+        },
       );
       const allowed = new Set(
         chunks.flatMap((c) => c.images.map((i) => i.url)),
       );
-      let answered = false;
-      for await (const text of filterImages(pieces, allowed)) {
-        answered = true;
-        yield { type: 'token', text };
+      let text = '';
+      for await (const piece of filterImages(pieces, allowed)) {
+        text += piece;
+        yield { type: 'token', text: piece };
       }
       // Gemini sends nothing when its safety filter blocks an answer.
-      if (!answered) throw new Error('Gemini returned an empty answer');
+      if (!text) throw new Error('Gemini returned an empty answer');
+      // The same form twice would only confuse.
+      for (const action of new Map(actions.map((a) => [a.kind, a])).values()) {
+        yield { type: 'action', action };
+      }
+      if (kept) {
+        const id = await this.conversations.add(bot.id, kept, {
+          role: 'assistant',
+          content: text,
+          channel: 'text',
+          unanswered,
+        });
+        if (id !== undefined) yield { type: 'saved', id };
+      }
       yield { type: 'done' };
     } catch (error) {
       if (signal.aborted) return;
@@ -64,6 +100,30 @@ export class ChatService {
         code: error instanceof RateLimitError ? 'busy' : 'failed',
       };
     }
+  }
+
+  /** The conversation the question was kept in, if the visitor's widget keeps one. */
+  private async keep(
+    botId: string,
+    request: ChatRequest,
+    image: Buffer | undefined,
+    origin: string | undefined,
+  ): Promise<string | undefined> {
+    const id = request.conversationId;
+    if (!id) return undefined;
+    try {
+      if (!(await this.conversations.open(botId, id, origin))) return undefined;
+    } catch (error) {
+      this.logger.error(`Could not keep conversation ${id}`, error);
+      return undefined;
+    }
+    await this.conversations.add(botId, id, {
+      role: 'user',
+      content: request.message || '📷',
+      channel: 'text',
+      hasPhoto: image !== undefined,
+    });
+    return id;
   }
 
   /** "এটার দাম কত?" finds nothing until it says what "এটা" is. */
