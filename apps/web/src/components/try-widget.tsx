@@ -3,8 +3,8 @@
 import type { Bot } from '@asko/shared';
 import { ArrowRight, MessageCircleQuestion, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { API_URL } from '@/lib/config';
 import { useSources } from '@/lib/queries';
+import { openChat, useWidget } from '@/lib/use-widget';
 
 const HIDE_HINT = 'asko-try-hint-hidden';
 
@@ -14,28 +14,8 @@ const HIDE_HINT = 'asko-try-hint-hidden';
  */
 export function TryWidget({ bot, showHint }: { bot: Bot; showHint: boolean }) {
   // A changed name, colour or welcome message shows after loading it again.
-  const version = `${bot.id}|${bot.name}|${bot.themeColor}|${bot.welcomeMessage}`;
-  useEffect(() => {
-    const script = document.createElement('script');
-    script.src = `${API_URL}/asko-widget.js`;
-    script.dataset.botId = bot.id;
-    script.async = true;
-    document.body.append(script);
-    return () => {
-      script.remove();
-      document.querySelectorAll('[data-asko-bot]').forEach((e) => e.remove());
-    };
-  }, [version]);
-
+  useWidget(bot.id, `${bot.name}|${bot.themeColor}|${bot.welcomeMessage}`);
   return showHint ? <Hint /> : null;
-}
-
-/** The widget's own bubble, inside its shadow root. */
-function openChat() {
-  const bubble = document
-    .querySelector('[data-asko-bot]')
-    ?.shadowRoot?.querySelector('.bubble');
-  if (bubble instanceof HTMLElement) bubble.click();
 }
 
 /** Points at the chat bubble. Closed, it shrinks to a label beside it. */
@@ -49,7 +29,7 @@ function Hint() {
     return (
       <button
         type="button"
-        onClick={openChat}
+        onClick={() => openChat()}
         className="fixed right-[88px] bottom-8 z-40 flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 shadow-md hover:bg-slate-50"
       >
         Try your bot
@@ -71,7 +51,7 @@ function Hint() {
         <div className="min-w-0 flex-1">
           <button
             type="button"
-            onClick={openChat}
+            onClick={() => openChat()}
             className="font-semibold text-blue-800 hover:underline"
           >
             Try your bot
