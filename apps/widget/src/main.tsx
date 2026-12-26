@@ -1,4 +1,4 @@
-import { mountWidget } from './mount';
+import { mountWidget, readPreview } from './mount';
 
 // currentScript is null for module scripts, which is how the dev page loads this file.
 const script =
@@ -8,7 +8,11 @@ const script =
 
 const botId = script?.dataset.botId;
 if (script && botId) {
-  void mountWidget({ botId, apiUrl: new URL(script.src).origin });
+  void mountWidget({
+    botId,
+    apiUrl: new URL(script.src).origin,
+    preview: readPreview(script.dataset.preview),
+  });
 } else {
   console.error('[asko] data-bot-id is missing on the script tag');
 }

@@ -124,39 +124,64 @@ export function isAllowedSite(allowedSites: readonly string[], origin: string) {
   );
 }
 
-export const updateBotSchema = z
-  .strictObject({
-    name: botNameSchema,
-    systemPrompt: z.string().trim().min(1).max(10_000),
-    // The widget puts this into CSS, so only a plain hex colour is accepted.
-    themeColor: z
+const botSettingsSchema = z.strictObject({
+  name: botNameSchema,
+  systemPrompt: z.string().trim().min(1).max(10_000),
+  // The widget puts this into CSS, so only a plain hex colour is accepted.
+  themeColor: z.string().regex(/^#[0-9a-f]{6}$/i, 'Use a colour like #2563EB'),
+  welcomeMessage: z.string().trim().min(1).max(500),
+  allowedSites: allowedSitesSchema,
+  whatsapp: z.union([
+    z.literal(''),
+    z
       .string()
-      .regex(/^#[0-9a-f]{6}$/i, 'Use a colour like #2563EB'),
-    welcomeMessage: z.string().trim().min(1).max(500),
-    allowedSites: allowedSitesSchema,
-    whatsapp: z.union([
-      z.literal(''),
-      z
-        .string()
-        .trim()
-        .transform((number) => number.replace(/[\s-]/g, ''))
-        .pipe(
-          z
-            .string()
-            .regex(
-              /^\+?\d{8,15}$/,
-              'Write the WhatsApp number with the country code, such as +8801712345678.',
-            ),
-        ),
-    ]),
-    orderApiUrl: z.union([
-      z.literal(''),
-      z
-        .url({ protocol: /^https$/, error: 'Use an https:// address.' })
-        .max(500),
-    ]),
-    voice: liveVoiceSchema,
-  })
+      .trim()
+      .transform((number) => number.replace(/[\s-]/g, ''))
+      .pipe(
+        z
+          .string()
+          .regex(
+            /^\+?\d{8,15}$/,
+            'Write the WhatsApp number with the country code, such as +8801712345678.',
+          ),
+      ),
+  ]),
+  orderApiUrl: z.union([
+    z.literal(''),
+    z.url({ protocol: /^https$/, error: 'Use an https:// address.' }).max(500),
+  ]),
+  voice: liveVoiceSchema,
+});
+
+export const updateBotSchema = botSettingsSchema
   .partial()
   .refine((body) => Object.keys(body).length > 0, 'Nothing to update');
 export type UpdateBot = z.infer<typeof updateBotSchema>;
+
+/**
+ * Settings a visitor tries on one of the example bots on the home page. They go
+ * with each chat or call and are never saved.
+ */
+export const botPreviewSchema = botSettingsSchema
+  .pick({
+    name: true,
+    systemPrompt: true,
+    themeColor: true,
+    welcomeMessage: true,
+    voice: true,
+  })
+  .partial();
+export type BotPreview = z.infer<typeof botPreviewSchema>;
+
+/** GET /api/demo-bots/:botId: what the settings of an example bot look like. */
+export const demoBotSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  systemPrompt: z.string(),
+  themeColor: z.string(),
+  welcomeMessage: z.string(),
+  voice: z.string(),
+  /** The files and links it knows. Visitors cannot change these. */
+  sources: z.array(z.string()),
+});
+export type DemoBot = z.infer<typeof demoBotSchema>;

@@ -15,7 +15,7 @@ type NewLead = z.output<typeof createLeadSchema>;
 /** Enough for a shop's list. Older ones are still in the CSV download. */
 const MAX_LISTED = 500;
 
-/** The first code of each bot is A-1001. */
+/** The first code of each kind in each bot, such as OR-1001. */
 const FIRST_NUMBER = 1001;
 /** Two forms sent at the same moment can pick the same number. */
 const NUMBER_ATTEMPTS = 3;
@@ -86,12 +86,22 @@ export class LeadsService {
     return created;
   }
 
-  /** The lead with this number, for a customer who asks about it. */
-  async findByNumber(botId: string, number: number): Promise<Lead | undefined> {
+  /** The lead with this code, for a customer who asks about it. */
+  async findByCode(
+    botId: string,
+    kind: LeadKind,
+    number: number,
+  ): Promise<Lead | undefined> {
     const [row] = await this.db
       .select()
       .from(leads)
-      .where(and(eq(leads.botId, botId), eq(leads.number, number)));
+      .where(
+        and(
+          eq(leads.botId, botId),
+          eq(leads.kind, kind),
+          eq(leads.number, number),
+        ),
+      );
     return row && toLead(row);
   }
 
@@ -104,7 +114,7 @@ export class LeadsService {
           .insert(leads)
           .values({
             ...values,
-            number: sql`(select coalesce(max(${leads.number}) + 1, ${FIRST_NUMBER}) from ${leads} where ${leads.botId} = ${values.botId})`,
+            number: sql`(select coalesce(max(${leads.number}) + 1, ${FIRST_NUMBER}) from ${leads} where ${leads.botId} = ${values.botId} and ${leads.kind} = ${values.kind})`,
           })
           .returning();
         return row!;
@@ -200,7 +210,7 @@ function toLead(row: typeof leads.$inferSelect): Lead {
   return {
     id: row.id,
     kind: row.kind,
-    code: leadCode(row.number),
+    code: leadCode(row.kind, row.number),
     status: row.status,
     name: row.name,
     phone: row.phone,

@@ -11,6 +11,8 @@ import {
   type CreateBot,
   type CreateTextSource,
   type CreateUrlSource,
+  type DemoBot,
+  demoBotSchema,
   type Insights,
   insightsSchema,
   type Lead,
@@ -105,6 +107,11 @@ async function enter(
 }
 
 export const api = {
+  /** The settings of an example bot on the home page. Needs no login. */
+  async demoBot(botId: string): Promise<DemoBot> {
+    const res = await request(`/bots/${botId}/demo-settings`);
+    return demoBotSchema.parse(await res.json());
+  },
   async session(): Promise<User | null> {
     const res = await request('/auth/session');
     return sessionSchema.parse(await res.json()).user;

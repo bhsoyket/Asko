@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { mountWidget } from './mount';
+import { mountWidget, readPreview } from './mount';
 
 const botId = '00000000-0000-4000-8000-000000000001';
 const apiUrl = 'https://api.test';
@@ -154,4 +154,19 @@ it('says in the console why a website that is not listed shows no chat', async (
   fetchMock.mockImplementation(async () => new Response('{}', { status: 403 }));
   expect(await mountWidget({ botId, apiUrl })).toBeUndefined();
   expect(String(log.mock.calls[0]?.[0])).toContain('list of websites');
+});
+
+it('reads the settings to try from data-preview, and drops broken ones', () => {
+  expect(
+    readPreview(
+      JSON.stringify({
+        name: ' নতুন নাম ',
+        themeColor: 'red;}',
+        voice: 'Puck',
+        other: 'x',
+      }),
+    ),
+  ).toEqual({ name: 'নতুন নাম', voice: 'Puck' });
+  expect(readPreview('not json')).toBeUndefined();
+  expect(readPreview(undefined)).toBeUndefined();
 });

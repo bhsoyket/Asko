@@ -16,7 +16,7 @@ function fill(root: HTMLElement, name: string, value: string) {
 
 it('sends an order with the product filled in, then says thank you', async () => {
   const root = document.createElement('div');
-  const sendLead = vi.fn(async () => 'A-1001');
+  const sendLead = vi.fn(async () => 'BK-1001');
   const onDone = vi.fn();
   render(
     <Action
@@ -41,7 +41,7 @@ it('sends an order with the product filled in, then says thank you', async () =>
   fill(root, 'phone', '01712345678');
   fill(root, 'address', 'মিরপুর ১০, ঢাকা');
   root.querySelector('form')?.dispatchEvent(new Event('submit'));
-  await vi.waitFor(() => expect(onDone).toHaveBeenCalledWith('A-1001'));
+  await vi.waitFor(() => expect(onDone).toHaveBeenCalledWith('BK-1001'));
   expect(sendLead).toHaveBeenCalledWith({
     kind: 'order',
     conversationId,
@@ -59,7 +59,7 @@ it('sends an order with the product filled in, then says thank you', async () =>
     <Action
       action={{ kind: 'order', product: 'x' }}
       done
-      code="A-1001"
+      code="BK-1001"
       texts={texts}
       conversationId={conversationId}
       sendLead={sendLead}
@@ -68,12 +68,12 @@ it('sends an order with the product filled in, then says thank you', async () =>
     root,
   );
   expect(root.textContent).toContain(texts.orderSent);
-  expect(root.querySelector('.code')?.textContent).toBe('A-1001');
+  expect(root.querySelector('.code')?.textContent).toBe('BK-1001');
 });
 
 it('books a day, and a new form keeps the name and phone typed before', async () => {
   const root = document.createElement('div');
-  const sendLead = vi.fn(async () => 'A-1002');
+  const sendLead = vi.fn(async () => 'OR-1001');
   const bookingId = '00000000-0000-4000-8000-0000000000bb';
   const show = (action: Parameters<typeof Action>[0]['action']) =>
     render(

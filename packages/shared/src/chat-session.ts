@@ -13,7 +13,7 @@ export interface SessionMessage extends ChatMessage {
   actions?: ChatAction[] | undefined;
   /** The form was sent, so it shows a thank-you in its place. */
   actionDone?: boolean | undefined;
-  /** What the visitor was told after sending the form, such as A-1001. */
+  /** What the visitor was told after sending the form, such as OR-1001. */
   actionCode?: string | undefined;
   /** A newer form of the same kind took its place before it was sent. */
   actionReplaced?: boolean | undefined;

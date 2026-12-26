@@ -7,15 +7,18 @@ import {
   MessageCircle,
   PhoneCall,
   Plus,
+  Settings2,
   ShoppingBag,
   UserRound,
   FileText,
 } from 'lucide-react';
 import Link from 'next/link';
+import type { BotPreview } from '@asko/shared';
 import { useEffect, useState } from 'react';
 import { DEMO_BOTS, type DemoBot } from '@/lib/demo-bots';
 import { openChat, useWidget } from '@/lib/use-widget';
 import { BotAvatar } from './bot-avatar';
+import { DemoSettings } from './demo-settings';
 import { buttonClass } from './ui/button';
 
 const FEATURES = [
@@ -71,13 +74,22 @@ export function Landing() {
   // `times` opens the chat again when the same bot is picked once more.
   const [picked, setPicked] = useState({ id: null as string | null, times: 0 });
   const botId = picked.id;
-  useWidget(botId);
+  // Settings a visitor tries on each example bot. They live only in this page.
+  const [previews, setPreviews] = useState<Record<string, BotPreview>>({});
+  const [editing, setEditing] = useState<string | null>(null);
+  useWidget(botId, botId ?? '', botId ? previews[botId] : undefined);
   // After useWidget, so a bot picked instead of another opens its own chat.
   useEffect(() => {
     if (picked.id) openChat();
   }, [picked]);
 
   const tryBot = (id: string) => setPicked((p) => ({ id, times: p.times + 1 }));
+  const setPreview = (id: string, preview: BotPreview | undefined) => {
+    setPreviews(({ [id]: _old, ...rest }) =>
+      preview ? { ...rest, [id]: preview } : rest,
+    );
+    tryBot(id);
+  };
 
   return (
     <div className="min-h-screen bg-white">
@@ -153,13 +165,15 @@ export function Landing() {
                   key={bot.id}
                   bot={bot}
                   active={bot.id === botId}
+                  edited={bot.id in previews}
                   onTry={() => tryBot(bot.id)}
+                  onSettings={() => setEditing(bot.id)}
                 />
               ))}
-              <li>
+              <li className="md:col-span-2 lg:col-span-3">
                 <Link
                   href="/signup"
-                  className="flex size-full min-h-64 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 p-6 text-center text-slate-700 transition-colors hover:border-blue-700 hover:text-blue-800"
+                  className="flex size-full min-h-24 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-slate-300 p-6 text-center text-slate-700 transition-colors hover:border-blue-700 hover:text-blue-800"
                 >
                   <Plus className="size-6" aria-hidden />
                   <span className="font-semibold">Create your own bot</span>
@@ -230,6 +244,16 @@ export function Landing() {
       <footer className="border-t border-slate-200 py-6 text-center text-sm text-slate-500">
         Asko · AI customer support chatbot
       </footer>
+
+      {editing && (
+        <DemoSettings
+          botId={editing}
+          preview={previews[editing]}
+          onTry={(preview) => setPreview(editing, preview)}
+          onReset={() => setPreview(editing, undefined)}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }
@@ -237,11 +261,16 @@ export function Landing() {
 function DemoCard({
   bot,
   active,
+  edited,
   onTry,
+  onSettings,
 }: {
   bot: DemoBot;
   active: boolean;
+  /** The visitor is trying other settings on it. */
+  edited: boolean;
   onTry: () => void;
+  onSettings: () => void;
 }) {
   return (
     <li
@@ -251,7 +280,14 @@ function DemoCard({
         <BotAvatar bot={bot} />
         <div className="min-w-0">
           <h3 className="font-semibold">{bot.name}</h3>
-          <p className="text-sm text-slate-500">{bot.kind}</p>
+          <p className="text-sm text-slate-500">
+            {bot.kind}
+            {edited && (
+              <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+                Your settings
+              </span>
+            )}
+          </p>
         </div>
       </div>
       <p className="text-sm text-slate-600">{bot.about}</p>
@@ -278,6 +314,14 @@ function DemoCard({
         >
           <MessageCircle className="size-4" aria-hidden />
           {active ? 'Open the chat' : 'Chat with this bot'}
+        </button>
+        <button
+          type="button"
+          onClick={onSettings}
+          className={buttonClass('secondary')}
+        >
+          <Settings2 className="size-4" aria-hidden />
+          Settings
         </button>
         <a
           href={`/bots/${bot.id}/demo`}

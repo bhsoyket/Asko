@@ -166,10 +166,10 @@ describe('ChatSession', () => {
       ['11111111-1111-4111-8111-111111111111', 7, 0],
     ]);
 
-    session.markActionDone(answer.id, 'A-1001');
+    session.markActionDone(answer.id, 'BK-1001');
     expect(session.get()[1]).toMatchObject({
       actionDone: true,
-      actionCode: 'A-1001',
+      actionCode: 'BK-1001',
     });
   });
 
@@ -183,7 +183,7 @@ describe('ChatSession', () => {
     expect(contact?.actionReplaced).toBeUndefined();
     expect(second?.actionReplaced).toBeUndefined();
 
-    session.markActionDone(second!.id, 'A-1002');
+    session.markActionDone(second!.id, 'OR-1001');
     session.showAction({ kind: 'order', product: 'Sandal' });
     expect(session.get()[2]?.actionReplaced).toBeUndefined();
   });

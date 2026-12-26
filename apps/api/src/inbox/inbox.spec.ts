@@ -225,13 +225,13 @@ describe('conversations, orders and tools', () => {
     };
     const res = await post(order).expect(201);
     expect(res.headers['access-control-allow-origin']).toBe('*');
-    expect(res.body).toEqual({ ok: true, code: 'A-1001' });
+    expect(res.body).toEqual({ ok: true, code: 'OR-1001' });
     const contact = await post({
       kind: 'contact',
       name: 'করিম',
       phone: '+8801812345678',
     }).expect(201);
-    expect(contact.body).toEqual({ ok: true, code: 'A-1002' });
+    expect(contact.body).toEqual({ ok: true, code: 'CB-1001' });
     await post({
       kind: 'booking',
       name: 'সালমা',
@@ -245,8 +245,8 @@ describe('conversations, orders and tools', () => {
     const url = `/api/bots/${DEFAULT_BOT_ID}/leads`;
     const all = leadSchema.array().parse((await owner.get(url)).body);
     expect(all.map((l) => [l.code, l.kind, l.name, l.status])).toEqual([
-      ['A-1002', 'contact', 'করিম', 'new'],
-      ['A-1001', 'order', 'রহিম', 'new'],
+      ['CB-1001', 'contact', 'করিম', 'new'],
+      ['OR-1001', 'order', 'রহিম', 'new'],
     ]);
     expect(all[1]).toMatchObject({ conversationId, quantity: 2 });
     const orders = (await owner.get(`${url}?kind=order`)).body;
@@ -257,11 +257,11 @@ describe('conversations, orders and tools', () => {
       expect.arrayContaining([
         [
           'owner@shop.test',
-          'Asko Assistant: New order A-1001: Peshawari Chappal 42 × 2',
+          'Asko Assistant: New order OR-1001: Peshawari Chappal 42 × 2',
         ],
         [
           'owner@shop.test',
-          'Asko Assistant: A-1002: a customer wants you to contact them',
+          'Asko Assistant: CB-1001: a customer wants you to contact them',
         ],
       ]),
     );

@@ -1,3 +1,4 @@
+import type { BotPreview } from '@asko/shared';
 import { useEffect } from 'react';
 import { API_URL } from './config';
 
@@ -5,19 +6,26 @@ import { API_URL } from './config';
  * Puts the real widget of a bot in the corner of the page, as a website gets it with
  * the embed code. A new `version` (or bot) loads it again; null takes it away.
  */
-export function useWidget(botId: string | null, version: string = botId ?? '') {
+export function useWidget(
+  botId: string | null,
+  version: string = botId ?? '',
+  /** Settings to try instead of the saved ones, on an example bot. */
+  preview?: BotPreview,
+) {
+  const previewJson = preview ? JSON.stringify(preview) : '';
   useEffect(() => {
     if (!botId) return undefined;
     const script = document.createElement('script');
     script.src = `${API_URL}/asko-widget.js`;
     script.dataset.botId = botId;
+    if (previewJson) script.dataset.preview = previewJson;
     script.async = true;
     document.body.append(script);
     return () => {
       script.remove();
       document.querySelectorAll('[data-asko-bot]').forEach((e) => e.remove());
     };
-  }, [botId, version]);
+  }, [botId, version, previewJson]);
 }
 
 /** The widget's own bubble, inside its shadow root. */

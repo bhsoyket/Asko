@@ -55,13 +55,26 @@ const emailSchema = z.union([
 const noteSchema = z.string().trim().max(1_000).default('');
 const detailsSchema = z.string().trim().max(200).default('');
 
-/** What the customer is told after sending a form, and what they can ask about later. */
-export const leadCode = (number: number) => `A-${number}`;
+/** Each kind counts on its own, so its codes tell what they are for. */
+const CODE_PREFIXES = {
+  order: 'OR',
+  booking: 'BK',
+  contact: 'CB',
+} as const satisfies Record<LeadKind, string>;
 
-/** The number in a code such as "A-1001", "a1001" or "#1001". */
-export function leadNumberOf(code: string): number | undefined {
-  const match = /^\s*(?:A\s*-?\s*|#)(\d{4,9})\s*$/i.exec(code);
-  return match ? Number(match[1]) : undefined;
+/** What the customer is told after sending a form, such as BK-1001. */
+export const leadCode = (kind: LeadKind, number: number) =>
+  `${CODE_PREFIXES[kind]}-${number}`;
+
+/** The kind and number in a code such as "BK-1001", "bk 1001" or "BK1001". */
+export function parseLeadCode(
+  code: string,
+): { kind: LeadKind; number: number } | undefined {
+  const match = /^\s*([a-z]{2})\s*-?\s*(\d{4,9})\s*$/i.exec(code);
+  const kind = leadKindSchema.options.find(
+    (k) => CODE_PREFIXES[k] === match?.[1]?.toUpperCase(),
+  );
+  return kind && match ? { kind, number: Number(match[2]) } : undefined;
 }
 
 /** POST /api/leads, from the forms in the widget. */
@@ -105,7 +118,7 @@ export type CreateLead = z.input<typeof createLeadSchema>;
 
 export const createLeadResponseSchema = z.object({
   ok: z.literal(true),
-  /** Such as A-1001. */
+  /** Such as OR-1001 or BK-1001. */
   code: z.string(),
 });
 export type CreateLeadResponse = z.infer<typeof createLeadResponseSchema>;
@@ -172,7 +185,7 @@ export type StoredMessage = z.infer<typeof storedMessageSchema>;
 export const leadSchema = z.object({
   id: z.uuid(),
   kind: leadKindSchema,
-  /** Such as A-1001. */
+  /** Such as OR-1001 or BK-1001. */
   code: z.string(),
   status: leadStatusSchema,
   name: z.string(),

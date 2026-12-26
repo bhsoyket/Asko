@@ -293,7 +293,7 @@ export const leads = pgTable(
       onDelete: 'set null',
     }),
     kind: varchar('kind', { length: 10 }).$type<LeadKind>().notNull(),
-    /** Counts up for each bot from 1001. The customer gets it as A-1001. */
+    /** Counts up from 1001 for each kind in each bot. The customer gets it as OR-1001. */
     number: integer('number').notNull(),
     status: varchar('status', { length: 20 })
       .$type<LeadStatus>()
@@ -314,7 +314,7 @@ export const leads = pgTable(
   },
   (t) => [
     index('leads_bot_id_created_at_idx').on(t.botId, t.createdAt),
-    unique('leads_bot_id_number_unique').on(t.botId, t.number),
+    unique('leads_bot_id_kind_number_unique').on(t.botId, t.kind, t.number),
     check(
       'leads_kind_check',
       sql`${t.kind} in ('order', 'booking', 'contact')`,

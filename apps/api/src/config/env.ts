@@ -71,6 +71,21 @@ const envSchema = databaseEnvSchema
     MONTHLY_CHUNKS: z.coerce.number().int().positive().default(10_000),
     MAX_BOTS: z.coerce.number().int().positive().default(20),
     /**
+     * The example bots on the home page, separated by commas. Anyone may read their
+     * settings, and try other settings on them for a chat that is not saved.
+     */
+    DEMO_BOT_IDS: z
+      .string()
+      .default(
+        '00000000-0000-4000-8000-000000000001,34e16940-48b7-4055-b3c4-12a677a00908,193fc70e-ed7c-4820-9e8a-e810390d6238',
+      )
+      .transform((ids) =>
+        ids
+          .split(',')
+          .map((id) => id.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    /**
      * How many proxies stand in front of the API. Too low, and every visitor seems to
      * have the proxy's address and shares one limit. Too high, and a visitor can invent
      * an address.

@@ -9,7 +9,7 @@ export * from './language.js';
 export * from './live-speech.js';
 export * from './speech-recorder.js';
 export * from './store.js';
-export type { PublicBot } from './bots.js';
+export type { BotPreview, PublicBot } from './bots.js';
 export type { ChatEvent, ChatRequest } from './chat.js';
 export type {
   ChatAction,

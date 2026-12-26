@@ -25,6 +25,7 @@ import { AiService } from '../ai/ai.service.js';
 import { RateLimitError } from '../ai/retry.js';
 import { Public } from '../auth/auth.guard.js';
 import { BotsService } from '../bots/bots.service.js';
+import { DemoBots } from '../bots/demo-bots.js';
 import { SiteGuard } from '../bots/site-guard.js';
 import { todayInDhaka } from '../chat/prompts.js';
 import { RetrievalService } from '../chat/retrieval.service.js';
@@ -52,6 +53,7 @@ export const MAX_CALL_MINUTES = 10;
 export class VoiceController {
   constructor(
     private readonly bots: BotsService,
+    private readonly demos: DemoBots,
     private readonly ai: AiService,
     private readonly retrieval: RetrievalService,
     private readonly visitors: VisitorLimiter,
@@ -69,7 +71,10 @@ export class VoiceController {
     @Ip() ip: string,
     @Headers('origin') origin: string | undefined,
   ): Promise<VoiceSession> {
-    const bot = await this.bots.get(request.botId);
+    const bot = this.demos.withPreview(
+      await this.bots.get(request.botId),
+      request.preview,
+    );
     await this.sites.check(bot, origin);
     this.visitors.check(ip, bot.id);
     const giveBack = await this.usage.take(bot.id, 'messages');

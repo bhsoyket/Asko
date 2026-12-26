@@ -4,6 +4,7 @@ import {
   type BotSite,
   type BotSummary,
   type CreateBot,
+  type DemoBot,
   createBotSchema,
   type PublicBot,
   type UpdateBot,
@@ -23,6 +24,7 @@ import {
 import { Public } from '../auth/auth.guard.js';
 import { CurrentUserId } from '../auth/current-user.js';
 import { BotsService } from './bots.service.js';
+import { DemoBots } from './demo-bots.js';
 import { SiteGuard } from './site-guard.js';
 
 @Controller('bots')
@@ -30,6 +32,7 @@ export class BotsController {
   constructor(
     private readonly service: BotsService,
     private readonly sites: SiteGuard,
+    private readonly demos: DemoBots,
   ) {}
 
   @Get()
@@ -48,6 +51,15 @@ export class BotsController {
   @Get(':botId')
   get(@Param('botId', { schema: botIdSchema }) botId: string): Promise<Bot> {
     return this.service.get(botId);
+  }
+
+  /** For the home page, where visitors look at the settings of an example bot. */
+  @Public()
+  @Get(':botId/demo-settings')
+  getDemoSettings(
+    @Param('botId', { schema: botIdSchema }) botId: string,
+  ): Promise<DemoBot> {
+    return this.demos.describe(botId);
   }
 
   @Public()

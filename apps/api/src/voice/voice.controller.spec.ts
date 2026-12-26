@@ -91,6 +91,22 @@ describe('voice calls', () => {
     expect(locked?.system).toContain('in Bangla');
   });
 
+  it('calls an example bot with the settings a visitor tries', async () => {
+    await post('session', {
+      botId: DEFAULT_BOT_ID,
+      preview: { voice: 'Puck', systemPrompt: 'Talk like a pirate.' },
+    }).expect(200);
+    const [locked] = ai.liveCalls;
+    expect(locked?.voice).toBe('Puck');
+    expect(locked?.system).toContain('Talk like a pirate.');
+
+    const [other] = await db.insert(bots).values({}).returning();
+    await post('session', {
+      botId: other!.id,
+      preview: { voice: 'Puck' },
+    }).expect(403);
+  });
+
   it("searches this bot's documents during the call, and only them", async () => {
     const [other] = await db.insert(bots).values({}).returning();
     await addChunk(DEFAULT_BOT_ID, 'Peshawari Chappal: 2450 BDT');

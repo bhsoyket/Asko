@@ -39,4 +39,17 @@ export const DEMO_BOTS: DemoBot[] = [
       'রিপোর্ট নম্বর R-24103 রেডি হয়েছে?',
     ],
   },
+  {
+    id: '193fc70e-ed7c-4820-9e8a-e810390d6238',
+    name: 'Asko Technologies HR',
+    kind: 'Office / HR',
+    themeColor: '#6D28D9',
+    about:
+      'An HR desk for staff and new joiners. It knows the leave rules, office hours, meals, benefits, NOC and other office policies, and sends the rest to HR.',
+    questions: [
+      'অ্যানুয়াল লিভ কয়দিন, আবেদন কীভাবে করব?',
+      'পাসপোর্টের জন্য NOC লাগবে',
+      'দুপুরের খাবারের ব্যবস্থা কী?',
+    ],
+  },
 ];

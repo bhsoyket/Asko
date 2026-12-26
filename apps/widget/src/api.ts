@@ -1,4 +1,5 @@
 import type {
+  BotPreview,
   CallTurn,
   ChatRequest,
   CreateLead,
@@ -31,7 +32,7 @@ export interface Api {
     args: Record<string, unknown>,
   ) => Promise<VoiceToolResponse>;
   saveCallTurn: (turn: CallTurn) => Promise<void>;
-  /** Gives the code the customer is told, such as A-1001. */
+  /** Gives the code the customer is told, such as OR-1001. */
   sendLead: (lead: DistributiveOmit<CreateLead, 'botId'>) => Promise<string>;
   rate: (
     conversationId: string,
@@ -44,7 +45,13 @@ type DistributiveOmit<T, K extends keyof T> = T extends unknown
   ? Omit<T, K>
   : never;
 
-export function createApi(apiUrl: string, botId: string): Api {
+export function createApi(
+  apiUrl: string,
+  botId: string,
+  preview?: BotPreview,
+): Api {
+  // Sent with every answer and call, because the server keeps nothing of it.
+  const withPreview = preview ? { preview } : {};
   async function request(path: string, init?: RequestInit): Promise<Response> {
     const res = await fetch(`${apiUrl}/api${path}`, init);
     if (!res.ok) throw new HttpError(res.status);
@@ -66,7 +73,11 @@ export function createApi(apiUrl: string, botId: string): Api {
       return bot;
     },
     async chat(body, signal) {
-      const res = await post('/chat-stream', body, signal);
+      const res = await post(
+        '/chat-stream',
+        { ...body, ...withPreview },
+        signal,
+      );
       if (!res.body) throw new Error('No answer');
       return res.body;
     },
@@ -78,7 +89,7 @@ export function createApi(apiUrl: string, botId: string): Api {
     async startCall() {
       const res = await post(
         '/voice/session',
-        { botId },
+        { botId, ...withPreview },
         AbortSignal.timeout(15_000),
       );
       const session: VoiceSession = await res.json();

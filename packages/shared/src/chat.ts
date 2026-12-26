@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { botIdSchema } from './bots.js';
+import { botIdSchema, botPreviewSchema } from './bots.js';
 import { chatActionSchema, conversationIdSchema } from './inbox.js';
 
 export const chatMessageSchema = z.strictObject({
@@ -19,6 +19,8 @@ export const chatRequestSchema = z
     history: z.array(chatMessageSchema).max(100).default([]),
     /** Keeps the chat for the owner to read. Left out, nothing is kept. */
     conversationId: conversationIdSchema.optional(),
+    /** Settings to try on an example bot, for this answer only. */
+    preview: botPreviewSchema.optional(),
   })
   .refine((request) => request.message || request.image, {
     message: 'Write a message or add an image.',

@@ -2,7 +2,7 @@ import {
   type Bot,
   type ChatAction,
   type Lead,
-  leadNumberOf,
+  parseLeadCode,
 } from '@asko/shared';
 import { type FunctionDeclaration, Type } from '@google/genai';
 import { Injectable } from '@nestjs/common';
@@ -230,11 +230,9 @@ export class ToolsService {
             };
 
       case TOOL.orderStatus: {
-        const number = leadNumberOf(text('orderId'));
+        const code = parseLeadCode(text('orderId'));
         const lead =
-          number === undefined
-            ? undefined
-            : await this.leads.findByNumber(bot.id, number);
+          code && (await this.leads.findByCode(bot.id, code.kind, code.number));
         if (lead) return { response: { answer: describeLead(lead) } };
       }
       // Any other number, such as a test report, is for the owner's system.

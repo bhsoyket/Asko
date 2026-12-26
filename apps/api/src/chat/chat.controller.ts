@@ -17,6 +17,7 @@ import {
 import type { Response } from 'express';
 import { Public } from '../auth/auth.guard.js';
 import { BotsService } from '../bots/bots.service.js';
+import { DemoBots } from '../bots/demo-bots.js';
 import { SiteGuard } from '../bots/site-guard.js';
 import { normalizeImage } from '../images/normalize-image.js';
 import { IngestionError } from '../ingestion/ingestion-error.js';
@@ -31,6 +32,7 @@ const MAX_IMAGE_SIZE = 1024;
 export class ChatController {
   constructor(
     private readonly bots: BotsService,
+    private readonly demos: DemoBots,
     private readonly chat: ChatService,
     private readonly visitors: VisitorLimiter,
     private readonly usage: UsageService,
@@ -45,7 +47,10 @@ export class ChatController {
     @Res() res: Response,
   ): Promise<void> {
     // Before the headers go out, so a refusal still has a normal status.
-    const bot = await this.bots.get(request.botId);
+    const bot = this.demos.withPreview(
+      await this.bots.get(request.botId),
+      request.preview,
+    );
     await this.sites.check(bot, origin);
     this.visitors.check(ip, bot.id);
     const image = request.image && (await readImage(request.image));

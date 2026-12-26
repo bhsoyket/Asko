@@ -246,6 +246,38 @@ describe('chat stream', () => {
     expect(await chat()).toEqual([{ type: 'error', code: 'failed' }]);
   });
 
+  it('tries other settings on an example bot, and on no other bot', async () => {
+    await chat({ preview: { systemPrompt: 'Talk like a pirate.' } });
+    expect(ai.prompt?.system).toContain('Talk like a pirate.');
+    const [saved] = await db.select().from(bots);
+    expect(saved?.systemPrompt).not.toContain('pirate');
+
+    const [other] = await db.insert(bots).values({}).returning();
+    await request(app.getHttpServer())
+      .post(url)
+      .send({
+        botId: other!.id,
+        message: 'hi',
+        preview: { systemPrompt: 'Talk like a pirate.' },
+      })
+      .expect(403);
+  });
+
+  it('shows the settings of an example bot to anyone, and of no other bot', async () => {
+    const res = await request(app.getHttpServer())
+      .get(`/api/bots/${DEFAULT_BOT_ID}/demo-settings`)
+      .expect(200);
+    expect(res.body).toMatchObject({
+      id: DEFAULT_BOT_ID,
+      systemPrompt: expect.any(String),
+      sources: [],
+    });
+    const [other] = await db.insert(bots).values({}).returning();
+    await request(app.getHttpServer())
+      .get(`/api/bots/${other!.id}/demo-settings`)
+      .expect(404);
+  });
+
   it('answers 404 and 400 before streaming, and allows any origin', async () => {
     const post = (body: object) =>
       request(app.getHttpServer())

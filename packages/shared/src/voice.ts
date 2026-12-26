@@ -1,9 +1,13 @@
 import { z } from 'zod';
-import { botIdSchema } from './bots.js';
+import { botIdSchema, botPreviewSchema } from './bots.js';
 import { chatActionSchema } from './inbox.js';
 
 /** POST /api/voice/session: starts a call with a bot. */
-export const voiceSessionRequestSchema = z.strictObject({ botId: botIdSchema });
+export const voiceSessionRequestSchema = z.strictObject({
+  botId: botIdSchema,
+  /** Settings to try on an example bot, for this call only. */
+  preview: botPreviewSchema.optional(),
+});
 export type VoiceSessionRequest = z.infer<typeof voiceSessionRequestSchema>;
 
 /**
