@@ -248,6 +248,9 @@ export function Landing() {
       {editing && (
         <DemoSettings
           botId={editing}
+          sampleInstructions={
+            DEMO_BOTS.find((bot) => bot.id === editing)?.sampleInstructions
+          }
           preview={previews[editing]}
           onTry={(preview) => setPreview(editing, preview)}
           onReset={() => setPreview(editing, undefined)}

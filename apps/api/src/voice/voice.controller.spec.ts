@@ -94,11 +94,15 @@ describe('voice calls', () => {
   it('calls an example bot with the settings a visitor tries', async () => {
     await post('session', {
       botId: DEFAULT_BOT_ID,
-      preview: { voice: 'Puck', systemPrompt: 'Talk like a pirate.' },
+      preview: { voice: 'Puck' },
     }).expect(200);
     const [locked] = ai.liveCalls;
     expect(locked?.voice).toBe('Puck');
-    expect(locked?.system).toContain('Talk like a pirate.');
+
+    await post('session', {
+      botId: DEFAULT_BOT_ID,
+      preview: { systemPrompt: 'Talk like a pirate.' },
+    }).expect(400);
 
     const [other] = await db.insert(bots).values({}).returning();
     await post('session', {

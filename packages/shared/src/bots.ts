@@ -165,7 +165,6 @@ export type UpdateBot = z.infer<typeof updateBotSchema>;
 export const botPreviewSchema = botSettingsSchema
   .pick({
     name: true,
-    systemPrompt: true,
     themeColor: true,
     welcomeMessage: true,
     voice: true,
@@ -177,7 +176,6 @@ export type BotPreview = z.infer<typeof botPreviewSchema>;
 export const demoBotSchema = z.object({
   id: z.string(),
   name: z.string(),
-  systemPrompt: z.string(),
   themeColor: z.string(),
   welcomeMessage: z.string(),
   voice: z.string(),

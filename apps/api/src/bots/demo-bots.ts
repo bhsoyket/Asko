@@ -25,7 +25,10 @@ export class DemoBots {
     return this.env.DEMO_BOT_IDS.includes(botId.toLowerCase());
   }
 
-  /** The bot as a visitor tries it. Its saved settings stay as they are. */
+  /**
+   * The bot as a visitor tries it: its look and voice may change, never its
+   * instructions. Its saved settings stay as they are.
+   */
   withPreview(bot: Bot, preview: BotPreview | undefined): Bot {
     if (!preview) return bot;
     if (!this.isDemo(bot.id)) {
@@ -47,7 +50,6 @@ export class DemoBots {
     return {
       id: bot.id,
       name: bot.name,
-      systemPrompt: bot.systemPrompt,
       themeColor: bot.themeColor,
       welcomeMessage: bot.welcomeMessage,
       voice: bot.voice,

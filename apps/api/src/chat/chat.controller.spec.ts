@@ -247,10 +247,19 @@ describe('chat stream', () => {
   });
 
   it('tries other settings on an example bot, and on no other bot', async () => {
-    await chat({ preview: { systemPrompt: 'Talk like a pirate.' } });
-    expect(ai.prompt?.system).toContain('Talk like a pirate.');
+    await chat({ preview: { name: 'Pirate Shop' } });
     const [saved] = await db.select().from(bots);
-    expect(saved?.systemPrompt).not.toContain('pirate');
+    expect(saved?.name).not.toBe('Pirate Shop');
+
+    // Its instructions are never the visitor's to change.
+    await request(app.getHttpServer())
+      .post(url)
+      .send({
+        botId: DEFAULT_BOT_ID,
+        message: 'hi',
+        preview: { systemPrompt: 'Talk like a pirate.' },
+      })
+      .expect(400);
 
     const [other] = await db.insert(bots).values({}).returning();
     await request(app.getHttpServer())
@@ -258,7 +267,7 @@ describe('chat stream', () => {
       .send({
         botId: other!.id,
         message: 'hi',
-        preview: { systemPrompt: 'Talk like a pirate.' },
+        preview: { name: 'Pirate Shop' },
       })
       .expect(403);
   });
@@ -269,9 +278,9 @@ describe('chat stream', () => {
       .expect(200);
     expect(res.body).toMatchObject({
       id: DEFAULT_BOT_ID,
-      systemPrompt: expect.any(String),
       sources: [],
     });
+    expect(res.body).not.toHaveProperty('systemPrompt');
     const [other] = await db.insert(bots).values({}).returning();
     await request(app.getHttpServer())
       .get(`/api/bots/${other!.id}/demo-settings`)

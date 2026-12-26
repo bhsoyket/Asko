@@ -163,6 +163,7 @@ it('reads the settings to try from data-preview, and drops broken ones', () => {
         name: ' নতুন নাম ',
         themeColor: 'red;}',
         voice: 'Puck',
+        systemPrompt: 'Talk like a pirate.',
         other: 'x',
       }),
     ),

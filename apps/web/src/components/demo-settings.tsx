@@ -20,7 +20,6 @@ type Values = Required<{ [K in keyof BotPreview]: string }>;
 
 const KEYS = [
   'name',
-  'systemPrompt',
   'themeColor',
   'welcomeMessage',
   'voice',
@@ -28,7 +27,6 @@ const KEYS = [
 
 const savedValues = (bot: DemoBot): Values => ({
   name: bot.name,
-  systemPrompt: bot.systemPrompt,
   themeColor: bot.themeColor,
   welcomeMessage: bot.welcomeMessage,
   voice: bot.voice,
@@ -40,12 +38,15 @@ const savedValues = (bot: DemoBot): Values => ({
  */
 export function DemoSettings({
   botId,
+  sampleInstructions,
   preview,
   onTry,
   onReset,
   onClose,
 }: {
   botId: string;
+  /** Shown in place of the bot's own instructions, which stay private. */
+  sampleInstructions: string | undefined;
   /** What the visitor tried last, if anything. */
   preview: BotPreview | undefined;
   onTry: (preview: BotPreview) => void;
@@ -63,6 +64,7 @@ export function DemoSettings({
       {bot.data ? (
         <Form
           bot={bot.data}
+          sampleInstructions={sampleInstructions}
           preview={preview}
           onTry={onTry}
           onReset={onReset}
@@ -79,12 +81,14 @@ export function DemoSettings({
 
 function Form({
   bot,
+  sampleInstructions,
   preview,
   onTry,
   onReset,
   onClose,
 }: {
   bot: DemoBot;
+  sampleInstructions: string | undefined;
   preview: BotPreview | undefined;
   onTry: (preview: BotPreview) => void;
   onReset: () => void;
@@ -120,10 +124,10 @@ function Form({
       }}
     >
       <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-        This is how the owner set up this bot. Change anything and press{' '}
-        <strong>Try with these settings</strong>: the chat in the corner then
-        uses your changes. Nothing is saved, and the bot stays as it is for
-        everyone else.
+        This is how the owner set up this bot. Change the name, colour, welcome
+        message or voice and press <strong>Try with these settings</strong>: the
+        chat in the corner then uses your changes. Nothing is saved, and the bot
+        stays as it is for everyone else.
       </p>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -161,14 +165,12 @@ function Form({
 
       <Field
         label="Instructions"
-        hint="How the bot behaves: tone, what it may do, what it must not. Its facts come from the sources below."
-        error={errorFor('systemPrompt')}
+        hint="A short sample. The bot's own instructions are private, and in this demo they cannot be changed. In your own bot you write them yourself."
       >
         <textarea
-          className="input min-h-48 text-sm"
-          value={values.systemPrompt}
-          maxLength={10_000}
-          onChange={(event) => set('systemPrompt')(event.target.value)}
+          className="input min-h-28 cursor-default bg-slate-50 text-sm text-slate-600"
+          value={sampleInstructions ?? ''}
+          readOnly
         />
       </Field>
 

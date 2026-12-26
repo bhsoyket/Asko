@@ -75,7 +75,6 @@ export function readPreview(json: string | undefined): BotPreview | undefined {
     const preview: BotPreview = {};
     for (const key of [
       'name',
-      'systemPrompt',
       'themeColor',
       'welcomeMessage',
       'voice',
